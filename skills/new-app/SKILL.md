@@ -28,6 +28,7 @@ A conversation, not a form: one or two questions a turn, each the most important
 
 **From the app builder?** The usual way in: a prompt with a submission's brief link, carrying the owner's answers, the prototype they tapped through and the command that creates the app. Take the answers as said, ask only its *Still to ask me* rows, start the Claude Design prototype from theirs, and run its `new --from` yourself once it's approved (discovery.md, *Starting from the app builder*).
 
+- **Know the subject**: once the idea says what it's about, research it as an expert coach knows it (its sessions and exercises, grades, milestones, tests, injuries and the devices people log with) and offer those back as picks, never general ones (discovery.md, *Know the subject*).
 - **A heads-up first**: about twelve questions in three parts (the idea, how it works, how it looks and the practical bits), with where they are on every turn.
 - **The brief** is 28 rows, from the idea to the app id, each mapped to where it goes (a flag of `new`, `PRODUCT.md`, onboarding, the catalogue, `DESIGN.md`); each ends *said*, *decided* (yours, confirmed) or *later*.
 - **Read before you ask**: their website or socials fill what they say, confirmed in a line.
