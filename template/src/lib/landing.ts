@@ -69,24 +69,18 @@ export function priceLine(billing: { priceCents: number; currency: string } | nu
   return `Free to start. Pro is ${money(billing.priceCents, billing.currency)} a month, and you can stop any time.`;
 }
 
-export type ProofScreen = { kind: 'shot'; file: string; title: string; line: string } | { kind: 'live'; screen: LiveScreen; title: string; line: string };
-export type LiveScreen = 'assessment' | 'path' | 'library' | 'home';
+export type ProofScreen = { file: string; title: string; line: string };
 
 /**
- * What Inside the app shows: the real screenshots once `APP.screens` lists
- * some, else the app's own screens drawn live from its real content (a
- * coaching app's assessment, path and library; anything else's Home).
+ * What Inside the app shows: real screenshots of the app, listed in
+ * `APP.screens`, and nothing else. No screens are drawn live: a preview
+ * drawn from the template's kit before the app has its own content shows a
+ * generic app that isn't this one ("Good to see you", "Write your first
+ * one"), which is worse than no section. Until there are screenshots, the
+ * section and the hero's phone aren't drawn, and the launch check says so.
  */
-export function proofScreens(kind: 'coaching' | 'app' | 'game', screens: LandingScreen[], words: { owner: string }): ProofScreen[] {
-  const shots = screens.filter((s) => /^[\w-]+\.(png|jpe?g|webp)$/.test(s.file));
-  if (shots.length) return shots.map((s) => ({ kind: 'shot', ...s }));
-  if (kind === 'coaching')
-    return [
-      { kind: 'live', screen: 'assessment', title: 'Start where you are', line: 'A few questions place you on the path at your level.' },
-      { kind: 'live', screen: 'path', title: 'A path of skills', line: 'One skill at a time, each with what it is for and how to practise it.' },
-      { kind: 'live', screen: 'library', title: 'A library to come back to', line: `Drills, videos and notes from the ${words.owner}, in order.` },
-    ];
-  return [{ kind: 'live', screen: 'home', title: 'Your week at a glance', line: 'What to do next, and what you have done this week.' }];
+export function proofScreens(screens: LandingScreen[]): ProofScreen[] {
+  return screens.filter((s) => /^[\w-]+\.(png|jpe?g|webp)$/.test(s.file) && s.title.trim() && s.line.trim()).map(({ file, title, line }) => ({ file, title, line }));
 }
 
 /** The accent's deep shade, the Why band's ground: taken 55% toward ink, so white words keep 4.5:1 on it whatever the accent. */
@@ -96,19 +90,14 @@ export function deepShade(accent: string): string {
   return `#${mixed.map((c) => c.toString(16).padStart(2, '0')).join('')}`.toUpperCase();
 }
 
-/**
- * The app in a phone beside the promise, on a laptop: the first real
- * screenshot once there is one, else Home drawn live (what a member sees
- * every day, and none of Inside the app's coaching screens).
- */
-export function heroScreen(proof: ProofScreen[]): ProofScreen {
-  return proof.find((p) => p.kind === 'shot') ?? { kind: 'live', screen: 'home', title: 'Home', line: 'What to do next, and your week.' };
+/** The app in a phone beside the promise, on a laptop: the first real screenshot, or none. */
+export function heroScreen(proof: ProofScreen[]): ProofScreen | undefined {
+  return proof[0];
 }
 
 /** Inside the app's screens, less the one the hero already shows. */
 export function railScreens(proof: ProofScreen[], hero?: ProofScreen): ProofScreen[] {
-  if (!hero) return proof;
-  return proof.filter((p) => p !== hero && !(p.kind === 'live' && hero.kind === 'live' && p.screen === hero.screen));
+  return hero ? proof.filter((p) => p !== hero) : proof;
 }
 
 /** A goal, place or event the app trains for, with its photo, for the landing page's photo-led section. */

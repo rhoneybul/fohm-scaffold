@@ -61,10 +61,11 @@ export const APP = {
     { title: 'See what changed', body: 'Everything you do is kept, so you can see how far you have come.' },
   ],
   /**
-   * Real screenshots for the landing page's Inside the app, once there are
-   * some: `npm run screens`, then copy the ones to show into public/landing/
-   * and list them here. Until then the page draws the app's own screens
-   * live, from its real content.
+   * Real screenshots for the landing page's Inside the app and the hero's
+   * phone: the app's own key screens with its real content in them (`npm run
+   * screens`, then copy the ones to show into public/landing/ and list them
+   * here, each with what it shows). Until there are some, neither is drawn:
+   * the page never shows a stand-in for the app.
    */
   screens: [] as LandingScreen[],
   /** The landing page's three reasons to sign up. */

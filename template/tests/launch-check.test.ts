@@ -43,7 +43,7 @@ function fake(routes: [string, unknown][]) {
 }
 
 /** An app on disk, as the template makes one, with what each test changes. */
-function appDir({ google = true, toFill = false, shots = true, apple = true, ascAppId = '6700000000' } = {}) {
+function appDir({ google = true, toFill = false, shots = true, apple = true, ascAppId = '6700000000', landing = ['home.png'] as string[] } = {}) {
   const dir = mkdtempSync(path.join(tmpdir(), 'launch-'));
   mkdirSync(path.join(dir, 'src/lib'), { recursive: true });
   writeFileSync(path.join(dir, 'app.json'), JSON.stringify({ expo: {
@@ -60,7 +60,10 @@ function appDir({ google = true, toFill = false, shots = true, apple = true, asc
     info: { 'en-US': { title: 'Trail', subtitle: toFill ? 'TO FILL: up to 30 characters' : 'Walk further', screenshots: { APP_IPHONE_67: [file] } } },
     review: { firstName: 'Ann', phone: toFill ? 'TO FILL: +44 and the number' : '+44 20 0000 0000' },
   } }));
-  writeFileSync(path.join(dir, 'src/lib/brand.ts'), `export const APP = {\n  routes: false,\n  google: { webClientId: '${google ? 'web-1.apps.googleusercontent.com' : ''}', iosClientId: '${google ? 'ios-1.apps.googleusercontent.com' : ''}' },\n};\n`);
+  mkdirSync(path.join(dir, 'public/landing'), { recursive: true });
+  for (const f of landing) writeFileSync(path.join(dir, 'public/landing', f), '');
+  const screens = landing.map((f) => `{ file: '${f}', title: 'Home', line: 'Your week' }`).join(', ');
+  writeFileSync(path.join(dir, 'src/lib/brand.ts'), `export const APP = {\n  routes: false,\n  screens: [${screens}] as LandingScreen[],\n  google: { webClientId: '${google ? 'web-1.apps.googleusercontent.com' : ''}', iosClientId: '${google ? 'ios-1.apps.googleusercontent.com' : ''}' },\n};\n`);
   return dir;
 }
 
@@ -123,7 +126,7 @@ test('an app with every account set up: every required item done, and the check 
   assert.deepEqual(missing.map((i: Item) => i.name), ['Shared RESEND_API_KEY'], 'only the shared key on the team but not linked');
   assert.equal(missing[0].required, false);
   assert.equal(result.ok, true);
-  for (const name of ['The ruleset on main', 'Merge buttons: rebase only', 'The project', 'Site URL', 'Redirect URLs', 'Sign in with Apple', 'Continue with Google', 'SUPABASE_DB_URL', 'OWNER_EMAIL or OWNER_CODE', 'The database', 'iOS distribution certificate', 'iOS provisioning profile', 'App Store Connect key for submissions', 'EXPO_ASC_KEY_ID', 'eas.json ascAppId', 'store.config.json filled in', 'Screenshots: iPhone 6.9-inch', 'APP.google client IDs', 'The iOS URL scheme'])
+  for (const name of ['The ruleset on main', 'Merge buttons: rebase only', 'The project', 'Site URL', 'Redirect URLs', 'Sign in with Apple', 'Continue with Google', 'SUPABASE_DB_URL', 'OWNER_EMAIL or OWNER_CODE', 'The database', 'iOS distribution certificate', 'iOS provisioning profile', 'App Store Connect key for submissions', 'EXPO_ASC_KEY_ID', 'eas.json ascAppId', 'store.config.json filled in', 'Screenshots: iPhone 6.9-inch', 'Screenshots of the app', 'APP.google client IDs', 'The iOS URL scheme'])
     assert.equal(byName(result.items, name).status, check.DONE, name);
   assert.equal(byName(result.items, 'Continue with Google').detail, 'on, 2 client IDs, secret present');
   assert.equal(byName(result.items, 'Errors (Sentry)').status, check.DONE, 'on in /api/health');
@@ -220,6 +223,19 @@ test('Google sign-in off, Apple sign-in off: optional, and the capability is mis
   assert.equal(byName(items, 'APP.google client IDs').status, check.OFF);
   assert.equal(byName(items, 'Sign in with Apple (ios.usesAppleSignIn)').status, check.MISSING);
   assert.match(byName(items, 'Sign in with Apple (ios.usesAppleSignIn)').fix, /Provisioning Profile: Delete/);
+});
+
+test('the landing page: missing with no real screenshots of the app, or one listed but not there', () => {
+  const none = check.checkLanding({ app: { dir: appDir({ landing: [] }) } });
+  assert.equal(none[0].status, check.MISSING);
+  assert.match(none[0].detail, /APP\.screens is empty/);
+  assert.match(none[0].fix, /npm run screens/);
+  const dir = appDir();
+  writeFileSync(path.join(dir, 'src/lib/brand.ts'), `export const APP = {\n  screens: [{ file: 'home.png', title: 'a', line: 'b' }, { file: 'gone.png', title: 'c', line: 'd' }] as LandingScreen[],\n};\n`);
+  const gone = check.checkLanding({ app: { dir } });
+  assert.equal(gone[0].status, check.MISSING);
+  assert.match(gone[0].detail, /gone\.png/);
+  assert.equal(check.checkLanding({ app: { dir: appDir() } })[0].status, check.DONE);
 });
 
 test('the summary counts each status', () => {
