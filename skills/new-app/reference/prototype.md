@@ -80,6 +80,8 @@ Around it, the screens every app has, in this app's words:
 
 A game: the first play, a round, the score, and the way back in.
 With routes: planning one on the map.
+Each of the app's own features from discovery (a trip planner, a booking calendar): its own artboards, opened from where the owner said, its steps as they walked them through, on the screen they asked for, what it reads shown with its source, and a saved one back on Home.
+A feature discovery marked as built new or *later* is still drawn, with a line on the brief note saying so.
 
 On the brief note, the workflow's steps are listed with the artboards that draw each, so the owner can check none was skipped.
 

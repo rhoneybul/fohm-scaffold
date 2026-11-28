@@ -9,7 +9,7 @@ Then it hands straight on to the research and the prototype, with nothing left t
 The app builder (fohm's site, `/app-builder`) is the usual way in: the owner answers its questions, taps through a prototype of their app, and the submission hands Claude a prompt, "Read <brief link> and build this app with fohm-scaffold, following its new-app skill".
 The scaffold is driven from Claude, never run by hand first: the brief carries what Claude needs to run it.
 
-- **The answers** are rows *said* (the idea, the business, the kind and the coach, the name and whether it's final, what people are here for and work towards, their content, the apps they like, the colour, the logo, the photo, the audience and the ambition).
+- **The answers** are rows *said* (the idea, the business, the kind and the coach, the app's own features with how each works, looks and what it reads, the name and whether it's final, what people are here for and work towards, their content, the apps they like, the colour, the logo, the photo, the audience and the ambition).
 - **The prototype** they tapped through is described screen by screen under *The prototype*, with a link to it: the first draft of the Claude Design prototype ([prototype.md](prototype.md)).
 - **Still to ask me** is what's left: run the chat on those rows only, with the heads-up recounted to what's left (often one part, five or six questions), then the end of the chat as below.
 - **Create it** has the command, `new --from <brief.json>`: Claude runs it itself once the name is settled and the prototype approved, with a flag beside it for each answer the chat changed or settled.
@@ -20,7 +20,7 @@ An app already made from a brief keeps it as `docs/BRIEF.md`: read it the same w
 
 - **Open with a heads-up**: before the first question, say what's coming: about twelve questions in three parts, ten minutes or so, that anything the answers cover is skipped, that "I don't know" is fine, and that a prototype to tap through comes at the end.
   1. **The idea**: the idea, what it doesn't do, the business and who it's for (3 or 4 questions).
-  2. **How it works**: the workflow and its gaps, the coach, what's paid (3 to 5).
+  2. **How it works**: the workflow and its gaps, the app's own features, the coach, what's paid (3 to 7).
   3. **How it looks, and the practical bits**: the apps they like, their brand, the name, who runs it (4 or 5).
 - **Say where they are**: open each part with its name and how many questions it has, and keep a line on every turn ("Part 2 of 3, about 6 to go"), recounted as answers skip or add questions.
 - **One or two questions a turn**, never a list. Open questions as plain text; a closed one (the kind, yes or no, a pick from drafts) with tappable choices where the surface has them (`AskUserQuestion` in Claude Code), each with a recommended option first.
@@ -54,7 +54,7 @@ The rows above the line are needed before the prototype; the rest before `new` o
 | 12 | A first number a member can take there and then, safely | There's a benchmark | Onboarding's `measure` step |
 | 13 | What could hurt someone, and the safety line | It's physical or risky | Safety copy, the terms |
 | 14 | What's free, what's paid, and the price | Always | Pro, the paywall, Stripe |
-| 15 | Routes planned on a map | Members move outdoors | `--routes` |
+| 15 | **Its own features**: what it must do that the template doesn't (a route planner, a trip planner, a booking calendar), each walked through as below, and whether it can be built | Always; "none" is fine | Their own screens in the prototype, `--routes` for a route on a map, step 9's features |
 | 16 | The content they already have (videos, programs, PDFs, photos) | Always | The library, *Evidence on hand* |
 | 17 | **The apps they like**, what they like about each, and any they don't | Always | `--inspiration`, `DESIGN.md` *References* |
 | 18 | Their brand: a logo or artwork, the colour they think of as theirs | Always | `assets/brand/`, `--accent`, the logo round in the prototype |
@@ -87,6 +87,28 @@ Never call it a hero journey or a user flow: ask them to describe it.
 
 **Then make it whole.** Write it back as numbered steps and ask about the gaps it leaves, two or three at most, one a turn: the first day before they've done anything, what they do each time they come back and how often, what happens when they miss a week or finish, where the coach comes in, where they meet the price.
 Their answers fill the brief's rows 6 to 14 as they go.
+
+## Asking for its own features
+
+Ask straight after the workflow: "Is there something your app must do that's specific to it?", with the ones real to their activity as picks (for sea kayaking: a route planner, a trip planner, a tide and wind check, a kit list).
+A feature the idea or the workflow already named is confirmed, not asked again.
+
+**Then walk each one through until it could be drawn**, one question a turn, worded about that feature in their activity:
+
+1. **How it works**: where someone starts, what they choose, and what they end up with ("Walk me through planning a kayak trip: where do they start, and what do they end up with?").
+2. **What it looks like**: the screen it's drawn on (a map with each day's leg, a list of days, a calendar), with the apps they like that do it.
+3. **What it needs to know**: what it reads from the world (tide times, the wind forecast, launch spots, campsites).
+4. **The gaps**, two at most: when it goes wrong (no signal, the weather turns, a source is down), what's saved and shared, what the dashboard sees of it, and whether it's free or Pro.
+
+Write each back as numbered steps with its screen, like the workflow, and confirm it.
+
+**Then say whether it can be built**, in a line each, before the prototype:
+
+- **Comes with the template**: a route planned on a map is `--routes` (Mapbox, its line following roads or paths; on water, the straight dashed legs are the line, with the distance and time).
+- **Ported from Naz or Etapa**: [borrow.md](borrow.md) first (a multi-day trip, tides and forecasts, conditions at a place).
+- **Built new**: every source it reads checked for an API, its terms and its price ([research.md](research.md)); a source that can't be had is said, with what the feature does without it (a tide time typed in, say), never drawn as if it could.
+
+A feature too big for a first version is said so, with the smallest version of it that still gets them what they came for, and the rest marked *later*.
 
 ## Showing the apps they like
 
