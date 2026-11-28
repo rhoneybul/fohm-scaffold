@@ -64,7 +64,7 @@ test('discovery is a live chat shaped by the answers, whose brief holds everythi
   assert.match(skill, /reference\/discovery\.md/);
   assert.doesNotMatch(skill, /Ask these in one message/, 'not one long list at once');
   const ref = fs.readFileSync(path.join(SKILLS, 'new-app', 'reference', 'discovery.md'), 'utf8');
-  for (const fact of [/Open with a heads-up/, /three parts/, /Part 2 of 3/, /One or two questions a turn/, /their answers make relevant/, /Read before you ask/, /describe what someone does in the app/i, /I don't know, help me figure it out/, /two or three workflows/, /search_screens/, /search_flows/, /Mobbin link/, /what they like about each/, /Only when/, /brief\.md/, /Is this your app\?/, /prototype\.md/])
+  for (const fact of [/Open with a heads-up/, /three parts/, /Part 2 of 3/, /One or two questions a turn/, /their answers make relevant/, /Read before you ask/, /describe what someone does in the app/i, /I don't know, help me figure it out/, /two or three workflows/, /search_screens/, /search_flows/, /Mobbin link/, /what they like about each/, /Only when/, /brief\.md/, /Is this your app\?/, /prototype\.md/, /## Know the subject/, /subject\.md/, /Their words win/])
     assert.match(ref, fact);
   assert.doesNotMatch(ref.replace(/Never call it a hero journey/, ''), /hero journey/i, 'the person is asked to describe the workflow, never for a hero journey');
   const flag = (key) => `--${key.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`)}`;

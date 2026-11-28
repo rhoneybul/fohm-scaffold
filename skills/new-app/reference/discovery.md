@@ -11,10 +11,26 @@ The scaffold is driven from Claude, never run by hand first: the brief carries w
 
 - **The answers** are rows *said* (the idea, the business, the kind and the coach, the app's own features with how each works, looks and what it reads, the name and whether it's final, what people are here for and work towards, their content, the apps they like, the colour, the logo, the photo, the audience and the ambition).
 - **The prototype** they tapped through is described screen by screen under *The prototype*, with a link to it: the first draft of the Claude Design prototype ([prototype.md](prototype.md)).
+- **The subject**, when it's there, is what the builder found on the web about the activity the app is about, with its sources: start from it ([Know the subject](#know-the-subject)), checking each fact against its source before it goes into the app.
 - **Still to ask me** is what's left: run the chat on those rows only, with the heads-up recounted to what's left (often one part, five or six questions), then the end of the chat as below.
 - **Create it** has the command, `new --from <brief.json>`: Claude runs it itself once the name is settled and the prototype approved, with a flag beside it for each answer the chat changed or settled.
 
 An app already made from a brief keeps it as `docs/BRIEF.md`: read it the same way.
+
+## Know the subject
+
+**Why.** An owner can name their sport but rarely lists its sessions, grades and tests unprompted, and picks in Claude's general words ("Track progress", "Build strength") got answers the app couldn't be built from.
+So as soon as the idea says what the app is about, research the subject the way an expert coach knows it, and offer it back.
+
+1. **Research it**, with web search, from the idea alone, before part 2: coaching sites, governing bodies, respected guides and the forums people in it use.
+   Find how people say where they are (the real scale), the kinds of it they choose between, the sessions and exercises they do and what each builds, the milestones they build towards across the levels, the tests they measure by and how each is taken, what holds them back and the injuries to respect, the apps and devices they log with, and the words they use.
+   Cite a source for each; never guess. The app builder's brief may carry it already as *The subject*.
+2. **Offer it back** as picks, in its words, on every question it touches: what they're here for from its kinds and sessions, what they work towards from its milestones, the first number from its tests, what they connect from what they log with.
+   For a climbing app that is bouldering, sport and trad; limit bouldering, hangboard repeaters, ARC and antagonist work; a first V5, a 7a redpoint or a big wall; a max hang on a 20 mm edge or a grade pyramid; Crimpd, Lattice and a Tindeq Progressor; finger pulleys to respect.
+3. **Ask the choices it reveals** that shape the app, inside the row they belong to: which kinds it covers, the level members start from, the benchmark they take first.
+4. **Their words win.** Never contradict what they said, leave out what they said it doesn't do, and mark what the research suggested and they confirmed *decided*.
+
+Keep it in the working folder as `subject.md` with its sources: the programs ([programs.md](programs.md)), onboarding, the catalogues and the safety line are written from it, and at create it goes into `docs/RESEARCH.md`.
 
 ## How the chat runs
 
@@ -25,6 +41,7 @@ An app already made from a brief keeps it as `docs/BRIEF.md`: read it the same w
 - **Say where they are**: open each part with its name and how many questions it has, and keep a line on every turn ("Part 2 of 3, about 6 to go"), recounted as answers skip or add questions.
 - **One or two questions a turn**, never a list. Open questions as plain text; a closed one (the kind, yes or no, a pick from drafts) with tappable choices where the surface has them (`AskUserQuestion` in Claude Code), each with a recommended option first.
 - **Each turn**: say in a line what you took from their answer, fill the brief, then ask the next question.
+- **Offer the subject's own answers** on every question it touches, never general ones ([Know the subject](#know-the-subject)).
 - **The next question** is the most important empty row of the brief that their answers make relevant, in the brief's order. Skip a row that doesn't apply (the table's *Only when*), and never ask what an answer or their website already said.
 - **Decide what you can, and say it to confirm**: "It sounds like programs with nobody behind them, so the app speaks as itself: right?" A yes or silence keeps it; mark it *decided*.
 - **Read before you ask.** The moment they give a website, an Instagram or a document, read it and fill what it says (what they sell, the prices, the levels, the words they use, the photos, the content they have), then confirm it in a line rather than asking.
