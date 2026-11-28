@@ -3,17 +3,14 @@ import { router } from 'expo-router';
 import React, { useEffect, useState } from 'react';
 import { Image, Linking, Pressable, ScrollView, Text, View, useWindowDimensions } from 'react-native';
 
-import { CreditLink, FirstSteps, PhotoCard, Sink, TopShade, WeekCircles } from '@/components/board';
-import { Choice, ChoiceGroup } from '@/components/choice';
+import { CreditLink, PhotoCard, Sink, TopShade } from '@/components/board';
 import { ConsentBanner } from '@/components/consent';
 import { Lockup } from '@/components/logo-loader';
 import { Button, Card, Photo, Row, Rows } from '@/components/ui';
 import { storedConsent, track } from '@/lib/analytics';
-import { APP, hasCoach, isCoaching } from '@/lib/brand';
+import { APP, isCoaching } from '@/lib/brand';
 import type { Consent } from '@/lib/consent';
-import { firstSteps, weekdayIndex } from '@/lib/home';
-import { deepShade, heroScreen, landingGoals, landingWays, priceLine, proofScreens, railScreens, type LiveScreen, type ProofScreen, type StoreButton } from '@/lib/landing';
-import { ASSESSMENT, LEVELS, LIBRARY } from '@/lib/progression';
+import { deepShade, heroScreen, landingGoals, landingWays, priceLine, proofScreens, railScreens, type ProofScreen, type StoreButton } from '@/lib/landing';
 import { useStore } from '@/lib/store';
 import { C, F, GUTTER, R, S, T } from '@/lib/theme';
 
@@ -49,7 +46,7 @@ export function Landing() {
   const ways = landingWays(APP.stores, isCoaching());
   const price = priceLine(integrations.billing);
   const goals = landingGoals();
-  const proof = proofScreens(APP.kind, APP.screens, { owner: APP.ownerWord });
+  const proof = proofScreens(APP.screens);
   const heroPhone = wide ? heroScreen(proof) : undefined;
   const rail = railScreens(proof, heroPhone);
   const pageRight = Math.max(gutter, (width - PAGE_W) / 2 + gutter);
@@ -267,11 +264,11 @@ function ProofRail({ proof, wide, gutter }: { proof: ProofScreen[]; wide: boolea
   );
 }
 
-/** One of the app's screens in its phone: a screenshot, or drawn live. */
+/** One of the app's screens in its phone: a real screenshot. */
 function ProofPhone({ proof, width }: { proof: ProofScreen; width: number }) {
   return (
     <PhoneFrame width={width} label={`${proof.title}: ${proof.line}`}>
-      {proof.kind === 'shot' ? <Image source={{ uri: `/landing/${proof.file}` }} resizeMode="cover" style={{ width: '100%', height: '100%' }} /> : <LivePreview screen={proof.screen} />}
+      <Image source={{ uri: `/landing/${proof.file}` }} resizeMode="cover" style={{ width: '100%', height: '100%' }} />
     </PhoneFrame>
   );
 }
@@ -283,63 +280,6 @@ function PhoneFrame({ width, label, children }: { width: number; label: string; 
       <View pointerEvents="none" style={{ flex: 1 }}>
         {children}
       </View>
-    </View>
-  );
-}
-
-const noop = () => {};
-
-/** The app's own screens, drawn with the kit from its real content: what a member sees. */
-function LivePreview({ screen }: { screen: LiveScreen }) {
-  const pad = { padding: S.md, paddingTop: S.xl, gap: S.md };
-  if (screen === 'assessment') {
-    const q = ASSESSMENT[0];
-    return (
-      <View style={pad}>
-        <Text style={T.small}>Question 1 of {ASSESSMENT.length}</Text>
-        <Text style={T.h1}>{q?.question}</Text>
-        <ChoiceGroup label={q?.question}>
-          {q?.answers.map((a, i) => <Choice key={a.label} label={a.label} selected={i === 0} onPress={noop} />)}
-        </ChoiceGroup>
-      </View>
-    );
-  }
-  if (screen === 'path')
-    return (
-      <View style={pad}>
-        <Text style={T.h1}>Your path</Text>
-        {LEVELS.slice(0, 2).map((l, li) => (
-          <View key={l.id} style={{ gap: S.sm }}>
-            <Text style={T.heading}>{l.title}</Text>
-            <Rows>
-              {l.skills.map((s, si) => (
-                <Row key={s.id} title={s.title} line={s.why} strong icon={li === 0 && si === 0 ? 'check' : 'circle'} done={li === 0 && si === 0} onPress={noop} />
-              ))}
-            </Rows>
-          </View>
-        ))}
-      </View>
-    );
-  if (screen === 'library')
-    return (
-      <View style={pad}>
-        <Text style={T.h1}>Library</Text>
-        <Rows>
-          {LIBRARY.map((l) => (
-            <Row key={l.id} title={l.title} line={l.body} icon={l.kind === 'video' ? 'play' : l.kind === 'drill' ? 'repeat' : 'file-text'} onPress={noop} />
-          ))}
-        </Rows>
-      </View>
-    );
-  const today = weekdayIndex(new Date());
-  const steps = firstSteps({ kind: APP.kind, placed: false, checkins: 0, entries: 0, scores: 0, photo: false, coach: hasCoach(), ownerWord: APP.ownerWord });
-  return (
-    <View style={pad}>
-      <Text style={T.h1}>Good to see you</Text>
-      <Card>
-        <WeekCircles done={Array.from({ length: 7 }, (_, i) => i < today)} today={today} />
-      </Card>
-      <FirstSteps title="Your first steps" line="Three things to get going" steps={steps.map((s) => ({ ...s, href: '/' }))} />
     </View>
   );
 }

@@ -47,12 +47,16 @@ test('the price line shows only once payments are on, in the currency Stripe cha
   assert.match(priceLine({ priceCents: 999, currency: 'gbp' })!, /£9\.99 a month/);
 });
 
-test('Inside the app: real screenshots once listed, else the app’s own screens drawn live', () => {
-  const live = proofScreens('coaching', [], { owner: 'coach' });
-  assert.deepEqual(live.map((p) => (p.kind === 'live' ? p.screen : p.file)), ['assessment', 'path', 'library']);
-  assert.deepEqual(proofScreens('app', [], { owner: 'team' }).map((p) => p.kind), ['live']);
-  const shots = proofScreens('coaching', [{ file: 'home.png', title: 'Home', line: 'Your week' }, { file: '../x.png', title: 'Bad', line: '' }], { owner: 'coach' });
-  assert.deepEqual(shots, [{ kind: 'shot', file: 'home.png', title: 'Home', line: 'Your week' }]);
+test('Inside the app: only real screenshots, each saying what it shows; never a stand-in drawn from the kit', () => {
+  assert.deepEqual(proofScreens([]), [], 'no screenshots, no section');
+  const shots = proofScreens([
+    { file: 'home.png', title: 'Home', line: 'Your week' },
+    { file: '../x.png', title: 'Bad', line: 'outside public/landing' },
+    { file: 'blank.png', title: '', line: '' },
+  ]);
+  assert.deepEqual(shots, [{ file: 'home.png', title: 'Home', line: 'Your week' }]);
+  const page = readFileSync(new URL('../src/components/landing.tsx', import.meta.url), 'utf8');
+  assert.doesNotMatch(page, /LivePreview|Good to see you|firstSteps|ASSESSMENT|LIBRARY/, 'the landing page draws no screen of its own');
 });
 
 test('the goals section shows only photos the licence allows, six at most', () => {
@@ -126,14 +130,9 @@ test('every web export gets its tags: the build and the local server run scripts
   assert.match(pkg, /"serve:local": "[^"]*scripts\/seo\.ts/);
 });
 
-test('the hero’s phone: a real screenshot first, else Home live; Inside the app doesn’t repeat it', () => {
-  const coaching = proofScreens('coaching', [], { owner: 'coach' });
-  const hero = heroScreen(coaching);
-  assert.deepEqual(hero.kind === 'live' && hero.screen, 'home');
-  assert.equal(railScreens(coaching, hero).length, 3, 'a coaching app’s three screens stay in the rail');
-  const app = proofScreens('app', [], { owner: 'team' });
-  assert.deepEqual(railScreens(app, heroScreen(app)), [], 'Home in the hero is not shown again');
-  const shots = proofScreens('app', [{ file: 'home.png', title: 'Home', line: 'x' }, { file: 'week.png', title: 'Week', line: 'y' }], { owner: 'team' });
+test('the hero’s phone: the first real screenshot, or none; Inside the app doesn’t repeat it', () => {
+  assert.equal(heroScreen([]), undefined);
+  const shots = proofScreens([{ file: 'home.png', title: 'Home', line: 'x' }, { file: 'week.png', title: 'Week', line: 'y' }]);
   assert.equal(heroScreen(shots), shots[0]);
   assert.deepEqual(railScreens(shots, shots[0]).map((p) => p.title), ['Week']);
   assert.equal(railScreens(shots).length, 2, 'on a phone, with no hero phone, the rail shows them all');

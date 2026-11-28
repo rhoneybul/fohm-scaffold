@@ -517,6 +517,30 @@ export function checkAppStore({ app }) {
   return out;
 }
 
+// ── The landing page (local files) ───────────────────────────────────────────
+
+/** The files `APP.screens` lists in brand.ts. */
+export function landingShots(brand) {
+  const block = /\bscreens:\s*\[([\s\S]*?)\]\s*as\s+LandingScreen\[\]/.exec(brand)?.[1] ?? '';
+  return [...block.matchAll(/file:\s*['"]([^'"]+)['"]/g)].map((m) => m[1]);
+}
+
+/**
+ * Inside the app shows only real screenshots of this app; with none, the
+ * landing page has no screens at all. Missing until it has some, so a
+ * landing page never goes live showing nothing of the app, or a stand-in.
+ */
+export function checkLanding({ app }) {
+  const L = 'Landing page';
+  const files = landingShots(readText(path.join(app.dir, 'src/lib/brand.ts')));
+  const lacking = files.filter((f) => !existsSync(path.join(app.dir, 'public/landing', f)));
+  const fix = 'Show the app\'s own key screens with its real content in them: `npx expo export --platform web`, `npm run screens` (add the screens to its WALK, with content a visitor would recognise as this app), look at each, copy the best into public/landing/ and list each in APP.screens with what it shows.';
+  if (!files.length) return [item(L, 'Screenshots of the app', MISSING, { detail: 'APP.screens is empty: the page shows no screen of the app', fix, ref: 'app-review.md' })];
+  return [lacking.length
+    ? item(L, 'Screenshots of the app', MISSING, { detail: `not in public/landing/: ${lacking.join(', ')}`, fix, ref: 'app-review.md' })
+    : item(L, 'Screenshots of the app', DONE, { detail: `${files.length}: ${files.join(', ')}` })];
+}
+
 // ── Google sign-in and the build's capabilities (local files) ────────────────
 
 export function checkGoogle({ app }) {
@@ -567,6 +591,7 @@ export async function launchCheck({ appDir = '.', env = process.env, now = Date.
     ...checkHealth({ app, live }),
     ...expo,
     ...checkAppStore({ app }),
+    ...checkLanding({ app }),
     ...checkGoogle({ app }),
     ...checkCapabilities({ app }),
     ...checkIntegrations({ app, live, vercel: vercel.names }),

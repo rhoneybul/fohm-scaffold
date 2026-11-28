@@ -25,6 +25,7 @@ Summary of the style: [reference/house-style.md](reference/house-style.md).
 6. **Build only with the kit** (`src/components/ui.tsx`, `board.tsx`, `choice.tsx`, `tab-bar.tsx`) and the tokens (`src/lib/theme.ts`: `C`, `F`, `T`, `S`, `R`). Never a one-off style. A component the kit lacks is added to the kit, then used.
    Before building a player, share cards or anything a sibling has, read theirs (the new-app skill's `reference/borrow.md`: Naz's `player.js`, `app/src/share/`, the kit in `ui.js`, Etapa's `src/theme/index.js`).
 7. **Capture** with `npx expo export --platform web && npm run screens` at 393×852, and with Playwright at 412×915; fail on any page error.
+   The landing page's Inside the app is those screenshots of the app's own key screens with its real content in them (`APP.screens`, `public/landing/`): one a visitor would recognise as this app, never a template screen or an empty state; with none it shows no screens, and the launch check stays missing.
 8. **Get a fresh review** before the owner sees anything: the `impeccable-finish-reviewer` agent, or `/impeccable`'s finish review, against the prototype, the references, the contract, the house style and the checklist. [reference/review.md](reference/review.md).
 9. **Fix, re-capture, re-check.** Update `DESIGN.md` only for a real change to the system.
 
