@@ -128,7 +128,7 @@ test('an app with every account set up: every required item done, and the check 
   assert.equal(result.ok, true);
   for (const name of ['The ruleset on main', 'Merge buttons: rebase only', 'The project', 'Site URL', 'Redirect URLs', 'Sign in with Apple', 'Continue with Google', 'SUPABASE_DB_URL', 'OWNER_EMAIL or OWNER_CODE', 'The database', 'iOS distribution certificate', 'iOS provisioning profile', 'App Store Connect key for submissions', 'EXPO_ASC_KEY_ID', 'eas.json ascAppId', 'store.config.json filled in', 'Screenshots: iPhone 6.9-inch', 'Screenshots of the app', 'APP.google client IDs', 'The iOS URL scheme'])
     assert.equal(byName(result.items, name).status, check.DONE, name);
-  assert.equal(byName(result.items, 'Continue with Google').detail, 'on, 2 client IDs, secret present');
+  assert.equal(byName(result.items, 'Continue with Google').detail, 'on, 2 client IDs; secret present');
   assert.equal(byName(result.items, 'Errors (Sentry)').status, check.DONE, 'on in /api/health');
   assert.equal(byName(result.items, 'Payments (Stripe)').status, check.OFF);
   assert.equal(byName(result.items, 'Shared SLACK_WEBHOOK_URL').status, check.DONE, 'the business’s one Slack channel, linked from the team');
@@ -182,7 +182,7 @@ test('missing items say what is missing and how to fix it', async () => {
   assert.equal(byName(items, 'Sign in with Apple').status, check.MISSING);
   const google = byName(items, 'Continue with Google');
   assert.equal(google.status, check.MISSING);
-  assert.match(google.detail, /the iOS client ID, no client secret/);
+  assert.match(google.detail, /lacks the iOS client ID$/);
   assert.match(google.fix, /never in the chat/);
   assert.equal(byName(items, 'SUPABASE_DB_URL').status, check.MISSING, 'a preview-only variable isn\'t production\'s');
   assert.equal(byName(items, 'OWNER_EMAIL or OWNER_CODE').status, check.MISSING);

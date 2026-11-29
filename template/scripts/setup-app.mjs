@@ -208,8 +208,13 @@ export async function vercel({ token, team, name, repo, rootDirectory, set = {},
   }
 
   if (shared.some((key) => !fromDoppler.includes(key))) {
-    const { data = [] } = (await api(`${VC}/v1/env${q ? `?${q}` : ''}`, { token })) ?? {};
-    for (const key of shared) {
+    const { data = [] } = (await api(`${VC}/v1/env${q ? `?${q}` : ''}`, { token }).catch((e) => {
+      // A token scoped to the project, or a hobby team without shared variables, can't list them: nothing to link, not a failure.
+      if (!/→ 403 /.test(e.message)) throw e;
+      log('  shared variables: this token can\'t list the team\'s, so none linked (set them on the project instead)');
+      return { data: null };
+    })) ?? {};
+    for (const key of data ? shared : []) {
       if (fromDoppler.includes(key)) { log(`  shared ${key}: from Doppler, not linked from the team`); continue; }
       const variable = data.find((v) => v.key === key);
       if (!variable) { log(`  shared ${key}: not on the team yet (Vercel → Settings → Environment Variables)`); continue; }
@@ -242,6 +247,29 @@ export async function envKeys({ token, q, id }) {
 const DP = 'https://api.doppler.com/v3';
 /** The config every app's keys live in, and the one the shared keys are read from. */
 export const DOPPLER_CONFIG = 'prd';
+
+/**
+ * The keys that set apps up (an account's tokens and service accounts), kept in the shared project
+ * for Set up app and never put into an app's config, where a sync would copy them into its hosting.
+ */
+export const isSetupKey = (name) =>
+  ['SUPABASE_ACCESS_TOKEN', 'VERCEL_TOKEN', 'EXPO_TOKEN', 'DOPPLER_TOKEN', 'REPO_ADMIN_TOKEN', 'GITHUB_TOKEN'].includes(name) || /SERVICE_ACCOUNT|PERSONAL_API_KEY|ADMIN_TOKEN/.test(name);
+
+/**
+ * What to do about a step's failure, where the service's own words don't say: the
+ * wrong kind of token is the usual cause on a first run.
+ */
+export function hintFor(step, message) {
+  if (step === 'supabase' && /JWT could not be decoded|Invalid authorization|Unauthorized|→ 401 /.test(message))
+    return 'SUPABASE_ACCESS_TOKEN must be a personal access token (it starts sbp_): supabase.com → Account → Access tokens. A project\'s anon, service role or publishable key won\'t do.';
+  if (step === 'vercel' && /→ 403 /.test(message))
+    return 'VERCEL_TOKEN must be scoped to the team that owns the project (or Full Account): vercel.com → Account settings → Tokens.';
+  if (step === 'doppler' && /→ 401 |→ 403 /.test(message))
+    return 'DOPPLER_TOKEN must be a personal token (it starts dp.pt.): Doppler → the account → Tokens. A service token reaches one config only.';
+  if (step === 'expo' && /→ 401 |Unauthorized|not authorized/i.test(message))
+    return 'EXPO_TOKEN must be a robot user\'s token with the Developer role, on the account that owns the app: expo.dev → the account → Settings → Robot users.';
+  return '';
+}
 
 /** The secret value that makes a name a reference to the same name in the shared project. */
 export const sharedReference = (sharedProject, name) => `\${${sharedProject}.${DOPPLER_CONFIG}.${name}}`;
@@ -311,9 +339,16 @@ export async function doppler({ token, project, sharedProject = 'shared', appSec
     return [];
   });
   const has = new Set(await dopplerNames({ token, project }));
+  // An account's key (Supabase's, Vercel's) is for setting apps up, never for an app's runtime: it isn't
+  // referenced, and one already in the app's config is taken out before the sync could copy it into Vercel.
+  for (const name of [...has].filter(isSetupKey)) {
+    await api(`${DP}/configs/config/secret?project=${encodeURIComponent(project)}&config=${DOPPLER_CONFIG}&name=${encodeURIComponent(name)}`, { token, method: 'DELETE' });
+    has.delete(name);
+    log(`  ${name}: taken out (an account's key, never synced into an app)`);
+  }
   const missing = {};
   for (const name of appSecrets) if (!has.has(name)) missing[name] = '';
-  for (const name of shared) if (!has.has(name) && !(name in missing)) missing[name] = sharedReference(sharedProject, name);
+  for (const name of shared) if (!has.has(name) && !(name in missing) && !isSetupKey(name)) missing[name] = sharedReference(sharedProject, name);
   if (Object.keys(missing).length) {
     await dopplerWrite({ token, project, secrets: missing });
     const own = Object.keys(missing).filter((n) => missing[n] === '');
@@ -357,7 +392,12 @@ export async function doppler({ token, project, sharedProject = 'shared', appSec
 /** Unlinks the Vercel team's shared variables of these names from the project, so a Doppler sync doesn't clash with them. */
 export async function unlinkShared({ token, team, projectId, names }) {
   const q = team ? `?teamId=${team}` : '';
-  const { data = [] } = (await api(`${VC}/v1/env${q}`, { token })) ?? {};
+  const { data = [] } = (await api(`${VC}/v1/env${q}`, { token }).catch((e) => {
+    // A token that can't list the team's shared variables has none linked by Set up app to clash with.
+    if (!/→ 403 /.test(e.message)) throw e;
+    log('  shared variables: this token can\'t list the team\'s, so none unlinked');
+    return { data: [] };
+  })) ?? {};
   for (const variable of data.filter((v) => names.includes(v.key) && (v.projectId ?? []).includes(projectId))) {
     const res = await api(`${VC}/v1/env${q}`, { token, method: 'PATCH', body: { updates: { [variable.id]: { projectIdUpdates: { unlink: [projectId] } } } } });
     if (res?.failed?.length) throw new Error(`Vercel refused to unlink ${variable.key}: ${res.failed[0].error?.message ?? 'unknown'}`);
@@ -527,6 +567,8 @@ export async function appStore({ expoToken, app, appDir, keyId, teamId }) {
     log(`  ${app.bundleId} registered with Apple`);
   }
 
+  await appStoreProfile({ expoToken, token, app, teamId });
+
   const apps = await api(`${ASC}/apps?filter[bundleId]=${encodeURIComponent(app.bundleId)}`, { token });
   const found = apps.data.find((a) => a.attributes.bundleId === app.bundleId);
   if (!found) {
@@ -543,6 +585,66 @@ export async function appStore({ expoToken, app, appDir, keyId, teamId }) {
     log(`  App Store Connect app ${found.id} written into eas.json (commit it)`);
   }
   return found.id;
+}
+
+/** The capabilities a build asks Apple for, from app.json: Sign in with Apple when it's on, and push always (expo-notifications). */
+export function capabilitiesFor(app) {
+  const caps = [{ capabilityType: 'PUSH_NOTIFICATIONS' }];
+  if (app.appleSignIn) caps.push({ capabilityType: 'APPLE_ID_AUTH', settings: [{ key: 'APPLE_ID_AUTH_APP_CONSENT', options: [{ key: 'PRIMARY_APP_CONSENT' }] }] });
+  return caps;
+}
+
+/** The distribution certificate Expo holds (with its private key) that Apple still has: matched by serial number, the latest to expire. */
+export function pickCertificate(expoCerts, appleCerts) {
+  const apple = new Map(appleCerts.map((c) => [String(c.attributes.serialNumber).toUpperCase(), c]));
+  const both = expoCerts.filter((c) => apple.has(String(c.serialNumber).toUpperCase())).sort((x, y) => String(y.validityNotAfter).localeCompare(String(x.validityNotAfter)));
+  return both[0] ? { expo: both[0], apple: apple.get(String(both[0].serialNumber).toUpperCase()) } : null;
+}
+
+/**
+ * The app's App Store provisioning profile, which Expo won't make for a
+ * build its workflow starts (Nov 2026: "Credentials
+ * are not set up"): the bundle id's capabilities turned on, a profile made
+ * with Apple's API on the team's distribution certificate that Expo holds,
+ * stored on Expo and paired with that certificate for App Store builds.
+ * Once there, a run changes nothing.
+ */
+export async function appStoreProfile({ expoToken, token, app, teamId }) {
+  const fullName = `@${app.owner}/${app.slug}`;
+  const found = await gql(expoToken, `query($f: String!) { app { byFullName(fullName: $f) { id iosAppCredentials { id appleAppIdentifier { id bundleIdentifier } iosAppBuildCredentialsList { iosDistributionType provisioningProfile { id } distributionCertificate { id } } } } } }`, { f: fullName });
+  const creds = found.app.byFullName.iosAppCredentials.find((c) => c.appleAppIdentifier?.bundleIdentifier === app.bundleId);
+  if (!creds) return log('  no iOS credentials on Expo yet: the expo step assigns the key first');
+  if (creds.iosAppBuildCredentialsList.some((b) => b.iosDistributionType === 'APP_STORE' && b.provisioningProfile && b.distributionCertificate)) return log('  App Store profile and certificate already on Expo');
+
+  const bundle = (await api(`${ASC}/bundleIds?filter[identifier]=${encodeURIComponent(app.bundleId)}&limit=200`, { token })).data.find((b) => b.attributes.identifier === app.bundleId);
+  const have = (await api(`${ASC}/bundleIds/${bundle.id}/bundleIdCapabilities`, { token })).data.map((c) => c.attributes.capabilityType);
+  for (const cap of capabilitiesFor(app).filter((c) => !have.includes(c.capabilityType))) {
+    await api(`${ASC}/bundleIdCapabilities`, { token, method: 'POST', body: { data: { type: 'bundleIdCapabilities', attributes: cap, relationships: { bundleId: { data: { type: 'bundleIds', id: bundle.id } } } } } });
+    log(`  ${cap.capabilityType} turned on for ${app.bundleId}`);
+  }
+
+  const account = await gql(expoToken, `query($n: String!) { account { byName(accountName: $n) { id appleDistributionCertificates { id serialNumber validityNotAfter appleTeam { appleTeamIdentifier } } } } }`, { n: app.owner });
+  const expoCerts = account.account.byName.appleDistributionCertificates.filter((c) => !teamId || c.appleTeam?.appleTeamIdentifier === teamId);
+  const certsOf = (type) => api(`${ASC}/certificates?filter[certificateType]=${type}&limit=200`, { token }).then((r) => r.data).catch(() => []);
+  const appleCerts = [...(await certsOf('DISTRIBUTION')), ...(await certsOf('IOS_DISTRIBUTION'))];
+  const cert = pickCertificate(expoCerts, appleCerts);
+  if (!cert) throw new Error('no distribution certificate both Expo and Apple have: make one with a first build signed in (`npx eas-cli build -p ios`)');
+
+  const profile = await api(`${ASC}/profiles`, {
+    token,
+    method: 'POST',
+    body: { data: { type: 'profiles', attributes: { name: `${app.name} App Store ${new Date().toISOString().slice(0, 10)}`, profileType: 'IOS_APP_STORE' }, relationships: { bundleId: { data: { type: 'bundleIds', id: bundle.id } }, certificates: { data: [{ type: 'certificates', id: cert.apple.id }] } } } },
+  });
+  const made = await gql(expoToken, `mutation($p: AppleProvisioningProfileInput!, $a: ID!, $i: ID!) { appleProvisioningProfile { createAppleProvisioningProfile(appleProvisioningProfileInput: $p, accountId: $a, appleAppIdentifierId: $i) { id } } }`, {
+    p: { appleProvisioningProfile: profile.data.attributes.profileContent, developerPortalIdentifier: profile.data.id },
+    a: account.account.byName.id,
+    i: creds.appleAppIdentifier.id,
+  });
+  await gql(expoToken, `mutation($b: IosAppBuildCredentialsInput!, $c: ID!) { iosAppBuildCredentials { createIosAppBuildCredentials(iosAppBuildCredentialsInput: $b, iosAppCredentialsId: $c) { id } } }`, {
+    b: { iosDistributionType: 'APP_STORE', distributionCertificateId: cert.expo.id, provisioningProfileId: made.appleProvisioningProfile.createAppleProvisioningProfile.id },
+    c: creds.id,
+  });
+  log(`  App Store profile made with Apple and stored on Expo, on the certificate ${cert.expo.serialNumber}`);
 }
 
 // ── The run ──────────────────────────────────────────────────────────────────
@@ -568,7 +670,7 @@ export async function main() {
   const rootDirectory = env.APP_FOLDER || '.';
   const site = env.SITE_URL || undefined;
   const failures = [];
-  const run = async (...a) => step(...a).catch((e) => { failures.push(a[0]); log(`  failed: ${e.message}`); });
+  const run = async (...a) => step(...a).catch((e) => { failures.push(a[0]); log(`  failed: ${e.message}`); const hint = hintFor(a[0], e.message); if (hint) log(`  ${hint}`); });
 
   await run('github', env.REPO_ADMIN_TOKEN, () => github({ repo, token: env.REPO_ADMIN_TOKEN, rulesetFile: env.RULESET_FILE || '.github/rulesets/main-rebase-only.json' }));
 

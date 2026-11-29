@@ -3,19 +3,21 @@
 Takes: about fifteen minutes once for the business, then nothing for each new app but typing its own keys.
 
 **Why.** Every app's keys sit in one place, set once and synced into each app's Vercel project, so nobody pastes the same key into five projects.
-Keys every app uses (`SLACK_WEBHOOK_URL`, `RESEND_API_KEY`) live once in a project called `shared`.
+Keys every app uses (`SLACK_WEBHOOK_URL`, `RESEND_API_KEY`) live once in a project called `shared`, beside the accounts' keys that set apps up (`EXPO_TOKEN`, `DOPPLER_TOKEN`, `SUPABASE_ACCESS_TOKEN`, `VERCEL_TOKEN` and the rest in [accounts.md](accounts.md)), which `fohm-scaffold secrets` copies onto each new repository and which never reach an app.
 Keys that belong to one app live in that app's own project, so its spend and its revocation are its own: `ANTHROPIC_API_KEY` is one of these, from the app's own Anthropic workspace (Robert's choice, Nov 2026).
 An app's project holds its own keys and a reference to each shared one, so changing a shared key changes it in every app.
 Without Doppler, the Vercel team's shared variables are the fallback ([accounts.md](accounts.md)).
 
 ## What the agent does
 
-- Asks for the Doppler token with `request_credential` (host `api.doppler.com`), like the Supabase, Vercel and Expo tokens, and runs Set up app with `DOPPLER_TOKEN=proxy-injected` ([accounts.md](accounts.md), *Running it from a Claude session*).
+- Runs Set up app on GitHub with the `DOPPLER_TOKEN` repository secret (put there with the others by `doppler run -p shared -c prd -- npx github:rhoneybul/fohm-scaffold secrets --repo owner/name`), or from the session with `DOPPLER_TOKEN=proxy-injected` once the environment holds the token (`request_credential`, host `api.doppler.com`; [accounts.md](accounts.md), *Running it from a Claude session*).
+  The first run makes the app's project, so starting an app needs nothing in Doppler by hand.
 - Set up app's `doppler` step, before Vercel's, does the rest, and a second run changes nothing:
   - the app's project, named its slug (or `DOPPLER_PROJECT`), made if missing, with its `dev`, `stg` and `prd` configs;
   - in `prd`, each of the app's own keys by name and empty, for the person to fill (`ANTHROPIC_API_KEY`, or the list in `DOPPLER_APP_SECRETS`);
   - in `prd`, a reference to each name in `shared/prd` (`DOPPLER_SHARED_PROJECT`, default `shared`): the value is the literal `${shared.prd.SLACK_WEBHOOK_URL}`;
-  - a Vercel team shared variable of the same name unlinked from the app's Vercel project, or the two clash;
+  - but never an account's key (`isSetupKey`: the tokens Set up app uses, any service account, personal API key or admin token), and one already in the app's config is taken out before the sync: an app's first run once referenced `SUPABASE_ACCESS_TOKEN`, which the sync would have copied into the app's production variables (Nov 2026);
+  - a Vercel team shared variable of the same name unlinked from the app's Vercel project, or the two clash (a token that can't list the team's shared variables, a 403, has none linked to unlink);
   - the sync from `prd` to the Vercel project's production variables, if there isn't one: `import_option: prefer_integration`, so Doppler first imports what the Vercel project already has and keeps it, and nothing live is wiped;
   - a redeploy of production, so the synced variables take effect.
 - Previews keep their own Vercel variables: the sync is production only.
@@ -31,7 +33,7 @@ Once for the business, not once an app:
 
 1. **The workplace**: doppler.com → sign up → a workplace for the business (for example `fohm`).
 2. **The shared project**: Projects → + → `shared`; in its `prd` config, the keys every app uses (`SLACK_WEBHOOK_URL`, `RESEND_API_KEY`), typed there and nowhere else.
-3. **The token**: Doppler → the account → Tokens → a personal token, pasted only into the Claude environment's secure form when the agent asks (host `api.doppler.com`); never in a chat, an issue or the repository.
+3. **The token**: Doppler → the account → Tokens → a personal token (`dp.pt.…`), typed into `shared/prd` as `DOPPLER_TOKEN`, so `fohm-scaffold secrets` puts it on each new repository with the other keys, and into the Claude environment's secure form when the agent asks (host `api.doppler.com`); never in a chat, an issue or a repository's files.
 4. **The integrations**: Doppler → Integrations → Vercel (the team), and Railway for an app whose API runs there.
 
 For each new app:

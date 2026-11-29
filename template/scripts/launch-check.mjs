@@ -32,7 +32,7 @@
  */
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
-import { api, appFrom, redirectUrls, dopplerNames, vercelSync, DOPPLER_CONFIG } from './setup-app.mjs';
+import { api, appFrom, redirectUrls, dopplerNames, isSetupKey, vercelSync, DOPPLER_CONFIG } from './setup-app.mjs';
 
 export const DONE = 'done';
 export const MISSING = 'missing';
@@ -161,10 +161,12 @@ export async function checkSupabase({ app, env }) {
   else {
     const clientIds = String(auth.external_google_client_id ?? '').split(',').map((s) => s.trim());
     const lackingIds = ids.filter((id) => !clientIds.includes(id));
-    const problems = [!auth.external_google_enabled && 'off', lackingIds.length && `lacks ${lackingIds.length === 2 ? 'both client IDs' : lackingIds[0] === app.google.webClientId ? 'the web client ID' : 'the iOS client ID'}`, !hasSecret && 'no client secret'].filter(Boolean);
+    const problems = [!auth.external_google_enabled && 'off', lackingIds.length && `lacks ${lackingIds.length === 2 ? 'both client IDs' : lackingIds[0] === app.google.webClientId ? 'the web client ID' : 'the iOS client ID'}`].filter(Boolean);
+    // Supabase's management API doesn't always hand the secret back, even right after Set up app wrote it: its absence alone isn't a failure.
+    const secretLine = hasSecret ? 'secret present' : 'the secret isn\'t readable here: Continue with Google on the live site is the check';
     out.push(problems.length
-      ? item(S, names[4], MISSING, { detail: problems.join(', '), fix: hasSecret ? 'Run Set up app: it turns Google on with APP.google\'s client IDs.' : 'Paste the web client\'s secret into Supabase → Authentication → Sign In / Providers → Google (never in the chat), then run Set up app.', ref: 'google.md' })
-      : item(S, names[4], DONE, { detail: `on, ${ids.length} client ID${ids.length === 1 ? '' : 's'}, secret present` }));
+      ? item(S, names[4], MISSING, { detail: problems.join(', '), fix: 'Add the web client\'s secret as the repository secret GOOGLE_WEB_CLIENT_SECRET (never in the chat) and the client IDs to APP.google, then run Set up app: it turns Google on with both.', ref: 'google.md' })
+      : item(S, names[4], DONE, { detail: `on, ${ids.length} client ID${ids.length === 1 ? '' : 's'}; ${secretLine}` }));
   }
   return out;
 }
@@ -214,7 +216,8 @@ export async function checkDoppler({ app, env }) {
         ? item(D, `${name} (the app's own)`, DONE, { ...opt, detail: `${NO_VALUE_CHECK} (/api/health shows whether its integration is on)` })
         : item(D, `${name} (the app's own)`, MISSING, { ...opt, fix: 'Run Set up app: it adds the name; the person types its value in Doppler\'s dashboard.' }));
     }
-    for (const name of shared.filter((n) => !own.includes(n))) {
+    // An account's key stays in the shared project for Set up app, never referenced into an app.
+    for (const name of shared.filter((n) => !own.includes(n) && !isSetupKey(n))) {
       out.push(has.includes(name)
         ? item(D, `Reference to shared ${name}`, DONE, { ...opt, detail: `named (a reference to ${sharedProject}.${DOPPLER_CONFIG}, unless typed over by hand: telling which needs the value)` })
         : item(D, `Reference to shared ${name}`, MISSING, { ...opt, fix: `Run Set up app: it adds \${${sharedProject}.${DOPPLER_CONFIG}.${name}}.` }));
@@ -430,7 +433,7 @@ export async function checkExpo({ app, env, now = Date.now() }) {
     for (const name of ASC_VARIABLES) {
       const v = vars.find((x) => x.name === name && (x.environments ?? []).some((e) => String(e).toLowerCase() === 'production'));
       out.push(!v
-        ? item(E, name, MISSING, { fix: `expo.dev → the account → Settings → Environment variables → ${name}, production, Secret${name === 'EXPO_ASC_API_KEY_PATH' ? ', type File (the Admin key\'s .p8)' : ''}.`, ref: 'app-review.md' })
+        ? item(E, name, MISSING, { detail: 'only for sending a version to Apple\'s review from scripts/review.ts: builds and TestFlight use the key on the Expo account\'s Credentials, so this can wait until the listing is ready', fix: `expo.dev → the account → Settings → Environment variables → ${name}, production, Secret${name === 'EXPO_ASC_API_KEY_PATH' ? ', type File (the Admin key\'s .p8)' : ''}.`, ref: 'app-review.md' })
         : item(E, name, DONE, { detail: `production, ${String(v.visibility ?? 'unknown').toLowerCase()}${String(v.visibility).toUpperCase() === 'SECRET' ? '' : ' (should be Secret)'}`, warn: String(v.visibility).toUpperCase() !== 'SECRET' }));
     }
   } catch (e) {

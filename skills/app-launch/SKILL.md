@@ -11,7 +11,7 @@ There is no state engine: the checks are commands the agent runs itself, and the
 
 ## Rules
 
-- **Secrets never go through the chat.** Keys, passwords and codes go straight into Doppler ([reference/doppler.md](reference/doppler.md)), else Vercel's environment variables (Sensitive), or the service's own settings, typed by the person. Ask where they put it, never what it is. Public parts (a publishable key, a DSN, a PostHog key) the agent may set itself.
+- **Secrets never go through the chat.** Keys, passwords and codes go straight into Doppler ([reference/doppler.md](reference/doppler.md)), the repository's Actions secrets (`https://github.com/<owner>/<repo>/settings/secrets/actions`, with the exact name), else Vercel's environment variables (Sensitive), or the service's own settings, typed by the person. Ask where they put it, never what it is; when they offer to paste one, say why not in a line ([reference/accounts.md](reference/accounts.md), *A secret is never in the chat*). Public parts (a publishable key, a DSN, a PostHog key) the agent may set itself.
 - **Integrations are off until their keys are set.** The code works with any of them off; `/api/health` reports which are on.
 - **Check, don't ask.** After each step, run its check and say what it showed.
 - **The owner's accounts, not yours.** The domain, Stripe, Apple and Google are in the business's name, with the agent's person added as a team member.

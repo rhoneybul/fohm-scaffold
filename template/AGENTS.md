@@ -82,7 +82,10 @@ same change as the feature, not as a follow-up:
   your trip"), never as a named person or a made-up persona; an AI assistant
   says it's an AI.
 - **Three roles**: `member`, `coach` (signs up with `COACH_CODE`) and `owner`
-  (whoever signs up with `OWNER_EMAIL`, confirmed, or with `OWNER_CODE`). The owner sees everything and assigns each member a coach
+  (whoever signs up with `OWNER_EMAIL`, confirmed, or with `OWNER_CODE`).
+  On Vercel, production and previews alike, an unset code opens nothing; only
+  local dev falls back to `change-me` and `coach-me` (`roleCode` in
+  `api/_lib/access.ts`, `tests/roleCodes.test.ts`). The owner sees everything and assigns each member a coach
   (`accounts.coach_id`); a coach sees only their own members and writes only
   the staff's fields on them (`STAFF_FIELDS` in `api/data.ts`: replies, video
   replies, notes). With no coaches, the owner sees and answers everyone.
@@ -172,7 +175,11 @@ Code must work with any of them off.
 | Maps and route planning (Mapbox) | `api/route.ts` (legs snapped to the roads), `api/_lib/maps.ts`, `api/_lib/routes.ts` | `src/app/routes/`, `src/components/route-map.tsx` (Mapbox GL JS in a WebView or an iframe), `src/lib/routeMap.ts`; `docs/ROUTES.md` | `APP.routes` in `src/lib/brand.ts`, and `MAPBOX_TOKEN` (a public `pk.` token restricted to the site's address); a store build for `react-native-webview` |
 
 - **Pro** is enforced on the server (`requirePro` returns 402), never only by
-  hiding a button. The plan is set only by the Stripe webhook (checked against
+  hiding a button. What Pro sells is never bundled in the app either: a
+  catalogue or sample the app carries for signed-out visitors holds only the
+  free view, and the rest comes from the API after the plan is checked (an
+  app's bundled sample once carried every paid part a free member could
+  read). The plan is set only by the Stripe webhook (checked against
   Stripe's own record) and the owner's switch; a record save never changes it.
   In the iOS and Android apps, Pro is bought on the web: the app stores require
   their own in-app purchase for digital subscriptions sold inside an app.
@@ -239,9 +246,9 @@ Code must work with any of them off.
 | `api/` | The backend, and the only code that touches the database. `api/data.ts` decides who reads and writes what |
 | `supabase/migrations/` | The schema, pushed as the first step of every production deploy (`scripts/migrate.sh`; previews skip it) |
 | `src/lib/saves.ts` | Saves (the `saved` table) and the to-do list |
-| `.eas/workflows/publish.yml`, `scripts/release.ts`, `scripts/bump-app-version.ts` | Publish: the store apps built on Expo's servers by an Expo workflow and sent to TestFlight and Play's internal track, with nothing on GitHub and no Expo token in any repository: `npx tsx scripts/release.ts [ios|android|all] [patch|minor|major|x.y.z]` builds a clean checkout of the commit, its version bumped from the highest release tag (`app-v1.2.0`) in that checkout only, and tags the commit once the run succeeds. Run it from a Claude session whose environment holds the Expo token (with `EXPO_TOKEN=proxy-injected`), or signed in with `eas login`. Never a bare `eas build` for the stores |
+| `.eas/workflows/publish.yml`, `scripts/release.ts`, `scripts/bump-app-version.ts` | Publish: the store apps built on Expo's servers by an Expo workflow and sent to TestFlight and Play's internal track, needing nothing on GitHub: `npx tsx scripts/release.ts [ios|android|all] [patch|minor|major|x.y.z]` builds a clean checkout of the commit, its version bumped from the highest release tag (`app-v1.2.0`) in that checkout only, and tags the commit once the run succeeds. Run it from a Claude session whose environment holds the Expo token (with `EXPO_TOKEN=proxy-injected`), or signed in with `eas login`; without either, `.github/workflows/publish.yml` starts the same Expo workflow from GitHub with the `EXPO_TOKEN` repository secret (Actions → Publish; it builds the version app.json has, untagged). Never a bare `eas build` for the stores |
 | `store.config.json`, `scripts/store-screenshots.mjs`, `.eas/workflows/review.yml`, `scripts/review.ts`, `scripts/app-review.mjs` | Submit for review: the App Store listing as data (EAS Metadata; every `TO FILL` written from `PRODUCT.md` first), its screenshots at the 6.9-inch iPhone's and 13-inch iPad's sizes (`npm run store:screens` after a web export: add the app's screens to its `SHOTS`, and look at each), and an Expo workflow that pushes the listing, then sets the price (free), availability, the version and its newest processed build, export compliance and content rights, and with `--submit` sends it to Apple's review. `npx tsx scripts/review.ts [x.y.z] [--submit]` runs it on a clean checkout for the version last released. The App Store Connect key is on the Expo account (secret, production), never in a session or a repository; Apple's App Privacy answers are clicked once by hand (the app-launch skill's `reference/app-review.md`) |
-| `.github/workflows/setup.yml`, `scripts/setup-app.mjs` | Set up app: from keys set once on the GitHub organisation, the ruleset and merge buttons, the Supabase project (its sign-in URLs, a database password nobody sees), the Doppler project (its own keys by name, references to `shared`, the sync to Vercel's production), the Vercel project (its variables, the team's shared ones Doppler doesn't sync linked), Android push in the shared Firebase project and the Expo account's keys on the app; safe to run again (the app-launch skill's `reference/accounts.md`) |
+| `.github/workflows/setup.yml`, `scripts/setup-app.mjs` | Set up app: from keys set once on the GitHub organisation (or on the repository: `fohm-scaffold secrets`, straight from Doppler's `shared`), the ruleset and merge buttons, the Supabase project (its sign-in URLs, a database password nobody sees), the Doppler project (its own keys by name, references to `shared`, the sync to Vercel's production), the Vercel project (its variables, the team's shared ones Doppler doesn't sync linked), Android push in the shared Firebase project, the Expo account's keys on the app and the App Store profile Expo won't make for a workflow's build (`appStoreProfile`); an account's own key (`isSetupKey`) is never referenced into an app's Doppler config, a token that can't list the Vercel team's shared variables skips them, and a step that fails for the wrong kind of token says which it needs (`hintFor`); safe to run again (the app-launch skill's `reference/accounts.md`) |
 | `scripts/launch-check.mjs` | The launch check (`npm run launch:check`, `--json` for machines): every key, account and setting the app needs to go live (GitHub, Supabase, Doppler by name, Vercel, the live `/api/health`, Expo's credentials and the account's App Store Connect variables, `eas.json`, `store.config.json` and its screenshots, Google sign-in, the build's capabilities, the optional integrations), each done, missing with its fix and the app-launch skill's reference file, not checked (no token) or optional and off; exits 1 while a required item is missing. It only reads, and never a secret's value: names, flags, statuses and expiry dates. Run it first and after each launch step; Set up app ends with its summary |
 | `scripts/posthogDashboards.ts`, `scripts/posthog.ts` | The PostHog dashboards as code (`npm run posthog`, `docs/ANALYTICS.md` → Dashboards): Overview, Onboarding and, with programs, Programs, read from the catalogue and the doc; `--json` prints them for the PostHog connector |
 | `src/lib/logo.ts`, `scripts/brand-assets.ts`, `assets/brand/` | The mark as numbers (a placeholder ring and dot until the app's own replaces it), and `npm run brand`, which draws every icon, Android's adaptive icon, the favicon, the splash and the web page's splash from it; never edit an SVG or PNG it writes by hand (DESIGN.md, The mark and the launch screen) |
@@ -292,7 +299,8 @@ preview works before Supabase is set up.
   preview with a database of its own).
 - **Code the API and the app share** (a catalogue, a builder, rules both
   sides check) lives in `src/lib` and is written for Vercel, which runs the
-  API as compiled ES modules: relative imports end in `.js`
+  API as compiled ES modules (`src/lib/package.json` makes the folder one;
+  without it a route importing from it fails to load): relative imports end in `.js`
   (`import { x } from './catalogue.js'`; `metro.config.js` maps them to the
   `.ts` file for the app's own code, never for packages), no `@/` aliases
   anywhere the API imports, and no JSON imports. Research the API reads is

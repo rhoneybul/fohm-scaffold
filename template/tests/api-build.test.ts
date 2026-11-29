@@ -5,7 +5,9 @@
  * resolves, and a JSON import needs `with { type: 'json' }`. Each would pass
  * the typecheck and every other test, then fail every request in production.
  * This compiles api/ (and whatever in src/ it imports) with tsc, then imports
- * each route. No database or keys needed: a route only reads them when called.
+ * each route. Shared code in src/lib compiles as ES modules because
+ * src/lib/package.json says so: without it, tsc's nodenext writes it as
+ * CommonJS, and a route importing it fails to load (tested below). No database or keys needed: a route only reads them when called.
  * Skipped when tsc isn't installed.
  */
 import assert from 'node:assert/strict';
@@ -41,4 +43,8 @@ test('every API route compiles to ES modules and loads in plain Node', { skip: !
     const handlers = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'].filter((m) => typeof mod[m] === 'function');
     assert.ok(handlers.length, `api/${route} exports a handler for at least one method`);
   }
+});
+
+test('src/lib is an ES module scope, so a route can import shared code from it', () => {
+  assert.equal(JSON.parse(fs.readFileSync(path.join(ROOT, 'src/lib/package.json'), 'utf8')).type, 'module');
 });

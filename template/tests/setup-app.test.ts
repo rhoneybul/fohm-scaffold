@@ -94,6 +94,22 @@ test('vercel: links only the shared variables not yet linked, then redeploys', a
   assert.deepEqual(calls.find((c) => c.url.includes('/v13/deployments'))!.body, { name: 'trail', deploymentId: 'dpl1', target: 'production' });
 });
 
+test('vercel: a token that can\'t list the team\'s shared variables skips them, sets the rest and redeploys', async () => {
+  const calls: Call[] = [];
+  globalThis.fetch = (async (url: string, init: RequestInit = {}) => {
+    const method = init.method ?? 'GET';
+    calls.push({ method, url, body: typeof init.body === 'string' ? JSON.parse(init.body) : undefined });
+    if (method === 'GET' && url.includes('/v1/env')) return new Response('{"error":{"code":"forbidden"}}', { status: 403 });
+    if (method === 'GET' && url.includes('/v9/projects/trail')) return new Response(JSON.stringify({ id: 'prj1' }), { status: 200 });
+    if (method === 'GET' && url.includes('/v6/deployments')) return new Response(JSON.stringify({ deployments: [{ uid: 'dpl1' }] }), { status: 200 });
+    return new Response(JSON.stringify({ envs: [] }), { status: 200 });
+  }) as typeof fetch;
+  await setup.vercel({ token: 't', name: 'trail', set: { SUPABASE_DB_URL: { value: 'postgresql://x', sensitive: true } }, shared: ['ANTHROPIC_API_KEY'] });
+  assert.ok(calls.some((c) => c.method === 'POST' && c.url.includes('/v10/projects/prj1/env')), 'its own variables are set');
+  assert.ok(!calls.some((c) => c.method === 'PATCH'), 'nothing is linked');
+  assert.ok(calls.some((c) => c.url.includes('/v13/deployments')), 'production is redeployed');
+});
+
 test('App Store Connect tokens are ES256, for appstoreconnect-v1, signed by the key', async () => {
   const { generateKeyPairSync, verify } = await import('node:crypto');
   const { privateKey, publicKey } = generateKeyPairSync('ec', { namedCurve: 'P-256' });
@@ -156,6 +172,30 @@ test('doppler: makes the project, names its own keys, references the shared ones
   assert.ok(!out.includes(VALUE) && !JSON.stringify(result).includes(VALUE), 'the write\'s answer is never kept or printed');
 });
 
+test('doppler: an account\'s key is never referenced into the app, one already there is taken out, and a 403 on the team\'s variables still syncs', async () => {
+  const calls: Call[] = [];
+  globalThis.fetch = (async (url: string, init: RequestInit = {}) => {
+    const method = init.method ?? 'GET';
+    calls.push({ method, url, body: typeof init.body === 'string' ? JSON.parse(init.body) : undefined });
+    const ok = (o: unknown) => new Response(JSON.stringify(o), { status: 200 });
+    if (url.includes('names?project=shared')) return ok({ names: ['SLACK_WEBHOOK_URL', 'SUPABASE_ACCESS_TOKEN', 'FIREBASE_SERVICE_ACCOUNT'] });
+    if (url.includes('names?project=trail')) return ok({ names: ['SUPABASE_ACCESS_TOKEN'] });
+    if (url.includes('/v3/integrations')) return ok({ integrations: [INTEGRATION] });
+    if (method === 'GET' && url.includes('/v1/env')) return new Response('{"error":{"code":"forbidden"}}', { status: 403 });
+    return ok({});
+  }) as typeof fetch;
+  const result = await setup.doppler(DOPPLER_ARGS);
+  const del = calls.filter((c) => c.method === 'DELETE');
+  assert.equal(del.length, 1);
+  assert.match(del[0]!.url, /\/v3\/configs\/config\/secret\?project=trail&config=prd&name=SUPABASE_ACCESS_TOKEN$/);
+  const write = calls.find((c) => c.url.endsWith('/v3/configs/config/secrets'))!;
+  assert.deepEqual(write.body, { project: 'trail', config: 'prd', secrets: { ANTHROPIC_API_KEY: '', SLACK_WEBHOOK_URL: '${shared.prd.SLACK_WEBHOOK_URL}' } });
+  assert.ok(calls.findIndex((c) => c.method === 'DELETE') < calls.findIndex((c) => c.url.includes('/configs/config/syncs')), 'taken out before the sync');
+  assert.equal(result.synced, true);
+  assert.ok(!result.names.includes('SUPABASE_ACCESS_TOKEN'));
+  assert.ok(!calls.some(readsValues));
+});
+
 test('doppler: a second run changes nothing', async () => {
   const calls = fake([
     ['GET /v3/projects/project', { project: { slug: 'trail' } }],
@@ -193,4 +233,21 @@ test('doppler: without Vercel it names the keys and makes no sync; the vercel st
   await setup.vercel({ token: 't', name: 'trail', shared: ['ANTHROPIC_API_KEY', 'RESEND_API_KEY'], fromDoppler: ['ANTHROPIC_API_KEY'], redeploy: true });
   assert.deepEqual(calls.filter((c) => c.method === 'PATCH').map((c) => c.body), [{ updates: { e2: { projectIdUpdates: { link: ['prj1'] } } } }], 'only the name Doppler doesn\'t sync is linked');
   assert.ok(calls.some((c) => c.url.includes('/v13/deployments')), 'a new sync redeploys production');
+});
+
+test('the App Store profile: the certificate both Expo and Apple hold, the latest, and the capabilities the build asks for', async () => {
+  const { pickCertificate, capabilitiesFor } = await import('../scripts/setup-app.mjs');
+  const expo = [{ id: 'e1', serialNumber: 'aa11', validityNotAfter: '2027-01-01' }, { id: 'e2', serialNumber: 'BB22', validityNotAfter: '2027-06-01' }, { id: 'e3', serialNumber: 'CC33', validityNotAfter: '2028-01-01' }];
+  const apple = [{ id: 'a1', attributes: { serialNumber: 'AA11' } }, { id: 'a2', attributes: { serialNumber: 'bb22' } }];
+  assert.deepEqual(pickCertificate(expo, apple), { expo: expo[1], apple: apple[1] }, 'the latest to expire that Apple still has; never one Apple revoked');
+  assert.equal(pickCertificate(expo, []), null);
+  assert.deepEqual(capabilitiesFor({ appleSignIn: false }).map((c: any) => c.capabilityType), ['PUSH_NOTIFICATIONS']);
+  assert.deepEqual(capabilitiesFor({ appleSignIn: true }).map((c: any) => c.capabilityType), ['PUSH_NOTIFICATIONS', 'APPLE_ID_AUTH']);
+});
+
+test('a step that fails for the wrong kind of token says which token it needs', () => {
+  assert.match(setup.hintFor('supabase', 'GET https://api.supabase.com/v1/projects → 401 {"message":"JWT could not be decoded"}'), /sbp_/);
+  assert.match(setup.hintFor('vercel', 'GET https://api.vercel.com/v9/projects/x → 403 {}'), /scoped to the team/);
+  assert.match(setup.hintFor('doppler', 'GET https://api.doppler.com/v3/me → 401 {}'), /dp\.pt\./);
+  assert.equal(setup.hintFor('supabase', 'GET … → 500 {}'), '', 'no guess at anything else');
 });
