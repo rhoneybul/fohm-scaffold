@@ -37,3 +37,21 @@ A training app for backcountry skiers, made from the template inside the reposit
 7. **Catalogues of goals and courses**, saves and a to-do list; programs dated to a goal, AI from a catalogue with a rule-based fallback ([programs.md](programs.md)).
 8. **Previews the owner can open**: share links past Vercel Authentication, and screenshots after each feature.
 9. **Setting Supabase up**: the agent makes the project with the connector, but the database password and the auth URLs stay the person's (the management API refuses the proxy's credential in a cloud session).
+
+## A scouting app for club cricket (Nov 2026)
+
+Reports on the coming weekend's opponent from a grade's scorecards, built in two days from a research sample loaded into Supabase, on the web, in TestFlight and with an owner's dashboard.
+Most of its friction was the launch, not the app; each lesson below is now in the template or the skills.
+
+1. **The keys belong on the repository from the first hour.** Set up app, Publish and Doppler stalled a token at a time, and three tokens were the wrong kind first (a project key for Supabase's personal token, a Vercel token not scoped to the team). The person's one command now copies every key from Doppler's `shared` onto the repository (`fohm-scaffold secrets`, `DOPPLER_TOKEN` among them), new-app asks for it as soon as the repository exists, and Set up app says which token a failed step needs (`hintFor`).
+2. **A session that moved to a new environment lost its tokens.** Made to reach one more host, it could no longer reach Doppler, Expo or Vercel. Add the host to the current environment instead (the app-launch skill's `reference/accounts.md`).
+3. **Publish from GitHub** with the `EXPO_TOKEN` repository secret, for a session without the Expo token: `.github/workflows/publish.yml`, the same Expo workflow `scripts/release.ts` runs.
+4. **Expo won't make the App Store profile for a workflow's build** ("Credentials are not set up"): Set up app makes it with Apple's API on the distribution certificate Expo and Apple both hold (`appStoreProfile`).
+5. **An account's key nearly reached an app's hosting.** Doppler's first run referenced every shared key into the app's config, `SUPABASE_ACCESS_TOKEN` among them, and the sync would have copied it into Vercel. Account keys are never referenced now (`isSetupKey`), and the launch check stops asking for them.
+6. **A token that can't list the Vercel team's shared variables** stopped two steps; it now skips them.
+7. **The template's printed role codes opened production.** With `OWNER_CODE` unset, `change-me` made anyone the owner, on production and on previews (which share its database). On Vercel an unset code now opens nothing (`roleCode`).
+8. **What Pro sells was bundled in the app.** The sample the app carried for signed-out visitors held every paid part under made-up names, with the ids the API served real names for. The bundle is the free view only, and the server sends the rest after checking the plan.
+9. **Shared code in `src/lib` didn't load in a route**: tsc's nodenext compiled it as CommonJS. `src/lib/package.json` makes the folder ES modules, and `tests/api-build.test.ts` holds it.
+10. **Say where each value goes, in one table.** "The client IDs and the secret" lost the person twice; the Google steps now open with what Google shows and where each goes (the app-launch skill's `reference/google.md`).
+11. **Never paste a secret in the chat**, and say why in a line when the person offers (the app-launch skill's `reference/accounts.md`).
+12. **The App Store Connect variables on Expo are for review only**: builds and TestFlight don't need them, and the launch check now says so.

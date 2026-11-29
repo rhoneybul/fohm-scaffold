@@ -42,4 +42,5 @@ test('--all lists every repository of the signed-in owner; --repo takes a list',
   assert.deepEqual(reposFor({ all: true }, gh), ['me/a', 'me/b']);
   assert.deepEqual(reposFor({ repo: 'me/a, me/c' }), ['me/a', 'me/c']);
   assert.ok(SHARED_SECRETS.includes('EXPO_TOKEN'));
+  assert.ok(SHARED_SECRETS.includes('DOPPLER_TOKEN'), 'Set up app\'s Doppler step reads it from the repository');
 });

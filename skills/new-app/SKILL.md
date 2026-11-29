@@ -85,6 +85,8 @@ Then the research becomes `docs/RESEARCH.md` (its template line deleted), the pr
 
 - A repository of its own: create it **private** with the GitHub tools (ask whether it goes under an organisation), then `git remote add origin <url> && git push -u origin main`.
 - In-repo: commit the folder and its workflows on a branch and open a pull request.
+- At once, ask the person to put the shared keys on the new repository, giving the one command with its name filled in: `doppler run -p shared -c prd -- npx github:rhoneybul/fohm-scaffold secrets --repo <owner>/<repo>` (the app-launch skill's `reference/accounts.md`). Set up app, Publish and the Doppler project all run from those keys, and Set up app's first run makes the app's Doppler project.
+- Never move this session to a new cloud environment to reach a host: it drops the tokens the launch needs (`reference/accounts.md`, *Running it from a Claude session*).
 - From here on every change ships through a pull request: branch, push, open the PR at once, rebase and merge when green ([reference/borrow.md](reference/borrow.md), *Workflows*).
 
 The app-launch skill's `reference/github.md` has the rest.

@@ -253,7 +253,10 @@ test('TestFlight from a session: the Expo Publish workflow, the release script, 
   const publish = read(dir, '.eas/workflows/publish.yml');
   for (const step of [/workflow_dispatch:/, /type: build/, /type: submit/, /profile: production/]) assert.match(publish, step);
   assert.doesNotMatch(publish, /secrets\./, 'no secret anywhere: Expo runs it with the account');
-  assert.ok(!fs.existsSync(path.join(dir, '.github/workflows/publish.yml')));
+  // The same Expo workflow from GitHub, with the EXPO_TOKEN repository secret, for a session without the Expo token.
+  const fromGitHub = read(dir, '.github/workflows/publish.yml');
+  assert.match(fromGitHub, /workflow:run \.eas\/workflows\/publish\.yml/);
+  assert.match(fromGitHub, /secrets\.EXPO_TOKEN/);
   assert.match(read(dir, 'scripts/release.ts'), /workflow:run/);
   const app = JSON.parse(read(dir, 'app.json')).expo;
   assert.equal(app.ios.config.usesNonExemptEncryption, false, 'the export compliance answer, so TestFlight never asks');

@@ -39,6 +39,8 @@ const HELP = `fohm-scaffold: make a new app from the template
       repository's Actions secrets with the GitHub CLI, from this shell's
       environment: this folder's repository, the ones named, or all of them.
       Run it on your own machine, where gh is signed in; nothing goes through a chat.
+      With Doppler, straight from its shared project:
+        doppler run -p shared -c prd -- npx github:rhoneybul/fohm-scaffold secrets --repo owner/name
 
   Inside a git repository the app is a folder of it: its workflows go to the
   repository's root, scoped to the folder (--in-repo no for a repository of its own).

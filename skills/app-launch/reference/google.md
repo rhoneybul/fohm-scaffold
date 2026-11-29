@@ -12,11 +12,18 @@ Google has no public API for the consent screen or for OAuth clients, so this is
   Every app's sign-in then says "Continue to Fohm" rather than the app's own name, which is the price of doing it once.
 - **Each app gets its own clients in that project:** a Web client (the web app, Supabase's callback, and the ID the iOS and Android apps sign in with) and an iOS client for the iPhone app's native sign-in; an Android client once there's an Android build.
 - Their IDs aren't secret, so the person tells the agent and it puts them in `APP.google` in `src/lib/brand.ts` (`webClientId`, `iosClientId`), which the apps read and `app.config.js` writes the iOS URL scheme from, and Set up app puts them in Supabase (from `APP.google`, or `GOOGLE_WEB_CLIENT_ID` and `GOOGLE_IOS_CLIENT_ID`).
-  The web client's secret is pasted by the person straight into Supabase (Authentication → Sign In / Providers → Google), never into the chat.
+  The web client's secret goes in by the person, never into the chat: as the repository secret `GOOGLE_WEB_CLIENT_SECRET` (Settings → Secrets and variables → Actions), which Set up app writes into Supabase, or pasted straight into Supabase (Authentication → Sign In / Providers → Google).
 - The template signs in with Google natively in the iOS and Android apps and with Sign in with Apple on the iPhone, together, as Apple's guideline 4.8 requires ([testflight.md](testflight.md), the app's `docs/SIGN-IN.md`).
   Until `APP.google` has the IDs, the apps show no Google button; the web's redirect needs only Supabase's Google provider.
 
 ## What the agent does
+
+- Starts with the whole job on one screen, since a person asked for "the client IDs and the secret" without it lost track (Nov 2026): two clients to make in Google Cloud, then where each value goes.
+
+  | What Google shows | Where it goes |
+  | -- | -- |
+  | The web client's **Client secret** | the repository secret `GOOGLE_WEB_CLIENT_SECRET`, at `https://github.com/<owner>/<repo>/settings/secrets/actions` |
+  | The web and iOS **Client IDs** | the chat: they're public |
 
 - Walks the person through the steps below one at a time, in the checklist page and in the chat, with the app's values filled in: `<domain>`, `<project ref>`, `<bundle id>`.
 - After each step, asks only what isn't secret (a client ID, "done"), checks it, and carries on.
@@ -42,8 +49,8 @@ Google has no public API for the consent screen or for OAuth clients, so this is
 1. **Clients** → Create client → **Web application**, named for the app:
    - Authorised JavaScript origins: `https://<domain>` (and the `vercel.app` address while there's no domain).
    - Authorised redirect URI: `https://<project ref>.supabase.co/auth/v1/callback`.
-   - Create, then copy the **Client secret** straight into Supabase → Authentication → Sign In / Providers → Google (Client Secret), and tell the agent the **Client ID**.
-2. **Clients** → Create client → **iOS**, bundle ID `<bundle id>`; tell the agent its Client ID.
+   - Create, then put the **Client secret** in the repository secret `GOOGLE_WEB_CLIENT_SECRET` (or straight into Supabase → Authentication → Sign In / Providers → Google), and tell the agent the **Client ID**.
+2. **Clients** → Create client → **iOS**: bundle ID `<bundle id>`, the App Store ID once the app is on App Store Connect, and the Apple team ID; tell the agent its Client ID.
 3. Once there's an Android build: **Clients** → Create client → **Android**, package name `<bundle id>` and the SHA-1 of the app's signing key (the agent reads it from `eas credentials -p android`, or Expo's credentials page; for a Play release, also the SHA-1 of Play's app signing key, from Play Console → Test and release → App integrity).
    Nothing to tell the agent: the Android app signs in with the web client's ID, and Google matches the package and key.
 4. Branding → Authorised domains: add `<domain>` once the app has one.

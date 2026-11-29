@@ -55,16 +55,24 @@ export const ownerEmail = () => (process.env.OWNER_EMAIL ?? '').trim().toLowerCa
 /** Whoever signs up with OWNER_EMAIL, confirmed, is the owner, whatever they asked for. */
 export const isOwnerEmail = (user: AuthUser) => Boolean(ownerEmail()) && user.confirmed && user.email === ownerEmail();
 
-/** Set OWNER_CODE in production (or OWNER_EMAIL instead). The default exists only so local dev works. */
-export const ownerCode = () => (process.env.OWNER_CODE || 'change-me').trim().toLowerCase();
+/**
+ * A role's code from the environment. Unset, local dev takes the default;
+ * on Vercel (production, and previews, which share its database) there is
+ * none, so nobody can claim the role with the code printed in the template
+ * (anyone signing up as the owner with 'change-me' would see every account).
+ */
+const roleCode = (value: string | undefined, devDefault: string) => (value || (process.env.VERCEL_ENV ? '' : devDefault)).trim().toLowerCase();
+
+/** Set OWNER_CODE in production to let the owner sign up with it (OWNER_EMAIL, confirmed, works without). */
+export const ownerCode = () => roleCode(process.env.OWNER_CODE, 'change-me');
 
 export function requireOwnerCode(code: unknown) {
-  if (typeof code !== 'string' || code.trim().toLowerCase() !== ownerCode()) throw new HttpError(403, 'That owner code isn’t right.');
+  if (typeof code !== 'string' || !ownerCode() || code.trim().toLowerCase() !== ownerCode()) throw new HttpError(403, 'That owner code isn’t right.');
 }
 
-/** Set COACH_CODE in production to let coaches sign up. The default exists only so local dev works. */
-export const coachCode = () => (process.env.COACH_CODE || 'coach-me').trim().toLowerCase();
+/** Set COACH_CODE in production to let coaches sign up; unset there, nobody can. */
+export const coachCode = () => roleCode(process.env.COACH_CODE, 'coach-me');
 
 export function requireCoachCode(code: unknown) {
-  if (typeof code !== 'string' || code.trim().toLowerCase() !== coachCode()) throw new HttpError(403, 'That coach code isn’t right.');
+  if (typeof code !== 'string' || !coachCode() || code.trim().toLowerCase() !== coachCode()) throw new HttpError(403, 'That coach code isn’t right.');
 }
