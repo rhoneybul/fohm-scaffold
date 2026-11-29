@@ -8,7 +8,7 @@ import path from 'node:path';
 import { test } from 'node:test';
 import { promisify } from 'node:util';
 
-import { BRIEF_KIND, parseBrief, readBrief } from '../lib/brief.mjs';
+import { BRIEF_KIND, NOTES_HEADING, parseBrief, readBrief } from '../lib/brief.mjs';
 
 const run = promisify(execFile);
 const CLI = path.join(import.meta.dirname, '..', 'bin', 'fohm-scaffold.mjs');
@@ -102,4 +102,77 @@ test('new --from with nothing after it says what it needs', () => {
   const r = spawnSync('node', [CLI, 'new', path.join(tmp(), 'x'), '--from', '--json'], { encoding: 'utf8' });
   assert.equal(r.status, 1);
   assert.match(r.stdout, /--from needs a link or a file/);
+});
+
+// The prototype the owner tapped through, and their notes on it: what the brief.json carries since the builder's notes work.
+const WITH_PROTOTYPE = {
+  ...BRIEF,
+  prototype: 'https://example.invalid/app-builder/submissions/x/prototype?k=1',
+  plan: {
+    summary: 'A surf coach between lessons.',
+    decisions: ['Tabs at the foot.'],
+    units: [
+      { id: 'onboarding', title: 'Onboarding', frame: 'phone', shows: 'Joining a school.' },
+      { id: 'dash', title: 'Dashboard', frame: 'laptop', shows: 'Every surfer.' },
+    ],
+  },
+  screens: [
+    { id: 'join', title: 'Join your school', unit: 'onboarding', frame: 'phone' },
+    { id: 'level', title: 'Your level', unit: 'onboarding', frame: 'phone' },
+    { id: 'surfers', title: 'Surfers', unit: 'dash', frame: 'laptop' },
+  ],
+  notes: [
+    { screen: 'join', title: 'Join your school', text: 'Use a <b>coach code</b> here' },
+    { title: 'The prototype', text: 'Less orange overall' },
+  ],
+};
+
+test('the brief keeps the prototype and every note, clean', () => {
+  const b = parseBrief(WITH_PROTOTYPE);
+  assert.equal(b.notes.length, 2);
+  assert.equal(b.notes[0].text, 'Use a coach code here', 'no markup from a note');
+  assert.equal(b.screens.length, 3);
+  assert.equal(b.plan.units[1].id, 'dash');
+  assert.equal(parseBrief(BRIEF).notes.length, 0, 'a brief from before notes still reads');
+});
+
+test('new --from keeps the prototype and the owner’s notes as docs/PROTOTYPE.md, each a box to tick', () => {
+  const dir = path.join(tmp(), 'tide');
+  const r = JSON.parse(execFileSync('node', [CLI, 'new', dir, '--from', writeBrief(WITH_PROTOTYPE), '--no-git', '--no-install', '--json'], { encoding: 'utf8' }));
+  assert.equal(r.prototype, 'docs/PROTOTYPE.md');
+  assert.match(r.next, /docs\/PROTOTYPE\.md/);
+  const md = read(dir, 'docs/PROTOTYPE.md');
+  assert.match(md, new RegExp(`## ${NOTES_HEADING}`));
+  assert.match(md, /- \[ \] \*\*Join your school\*\* \(screen `join`\): Use a coach code here/);
+  assert.match(md, /- \[ \] \*\*The prototype\*\*: Less orange overall/);
+  assert.match(md, /Join your school \(`join`\)\. \*\*Note:\*\* Use a coach code here/);
+  assert.match(md, /Your level \(`level`\)\n/);
+  assert.match(md, /The owner isn't asked to approve the prototype while a box is open/);
+  assert.ok(!fs.existsSync(path.join(dir, 'docs', 'prototype')), 'a link it couldn’t fetch leaves no pages, and nothing fails');
+});
+
+test('a brief without a prototype or notes makes no docs/PROTOTYPE.md', () => {
+  const dir = path.join(tmp(), 'tide');
+  const r = JSON.parse(execFileSync('node', [CLI, 'new', dir, '--from', writeBrief(), '--no-git', '--no-install', '--json'], { encoding: 'utf8' }));
+  assert.equal(r.prototype, undefined);
+  assert.ok(!fs.existsSync(path.join(dir, 'docs', 'PROTOTYPE.md')));
+});
+
+test('new --from a link keeps the prototype’s own pages, in case its link stops working', async () => {
+  const server = http.createServer((req, res) => {
+    const u = new URL(req.url, 'http://x');
+    if (u.pathname === '/brief.json') return res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({ ...WITH_PROTOTYPE, prototype: `http://127.0.0.1:${server.address().port}/prototype?k=1` }));
+    if (u.pathname === '/prototype' && u.searchParams.get('k') === '1') return res.writeHead(200, { 'content-type': 'text/html' }).end(`<!doctype html><title>${u.searchParams.get('view') ?? 'phone'}</title>`);
+    res.writeHead(404).end();
+  });
+  await new Promise((ok) => server.listen(0, '127.0.0.1', ok));
+  try {
+    const cwd = tmp();
+    const { stdout } = await run('node', [CLI, 'new', '--from', `http://127.0.0.1:${server.address().port}/brief.json`, '--no-git', '--no-install', '--json'], { cwd });
+    const r = JSON.parse(stdout);
+    for (const [name, view] of [['phone', 'phone'], ['dashboard', 'laptop'], ['landing', 'web']]) assert.match(read(r.dir, `docs/prototype/${name}.html`), new RegExp(`<title>${view}</title>`));
+    assert.match(read(r.dir, 'docs/PROTOTYPE.md'), /docs\/prototype\/ \(phone\.html, dashboard\.html, landing\.html\)/);
+  } finally {
+    server.close();
+  }
 });

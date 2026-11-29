@@ -105,3 +105,21 @@ test('the checklist page holds to the Artifact contract: no skeleton, a named ti
   assert.match(html, /<!-- STEPS: early/);
   assert.match(html, /body \{[^}]*background: var\(--bg\)/);
 });
+
+test('the app builder’s prototype and the owner’s notes on it come first, and approval waits on every note', async () => {
+  const { NOTES_HEADING } = await import('../lib/brief.mjs');
+  const skill = fs.readFileSync(path.join(SKILLS, 'new-app', 'SKILL.md'), 'utf8');
+  const discovery = fs.readFileSync(path.join(SKILLS, 'new-app', 'reference', 'discovery.md'), 'utf8');
+  const proto = fs.readFileSync(path.join(SKILLS, 'new-app', 'reference', 'prototype.md'), 'utf8');
+  // The heading the builder's brief gives the notes (portfolio-site's prototype-brief.ts) is the one the skill names.
+  for (const doc of [skill, discovery, proto]) assert.ok(doc.includes(NOTES_HEADING), 'names the notes as the brief heads them');
+  assert.match(skill, /most important thing the builder hands over/);
+  assert.match(skill, /isn't asked to approve it while one of their notes/);
+  assert.match(discovery, /the owner isn't asked to approve it while one is open/);
+  assert.match(discovery, /docs\/PROTOTYPE\.md/);
+  assert.match(proto, /Make every one on the canvas before the first send; none is dropped/);
+  assert.match(proto, /with each of their notes and what changed for it, or why not/);
+  assert.match(proto, /don't ask for it while one of the owner's notes is still open/);
+  assert.match(proto, /tick each note there as it's made/);
+  assert.match(fs.readFileSync(path.join(SKILLS, 'app-design', 'SKILL.md'), 'utf8'), /docs\/PROTOTYPE\.md/);
+});

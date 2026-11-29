@@ -26,7 +26,8 @@ What the earlier apps taught: [reference/lessons.md](reference/lessons.md).
 
 A conversation, not a form: one or two questions a turn, each the most important thing their answers so far leave open, until the brief holds everything the prototype, `new` and the launch need. [reference/discovery.md](reference/discovery.md).
 
-**From the app builder?** The usual way in: a prompt with a submission's brief link, carrying the owner's answers, the prototype they tapped through and the command that creates the app. Take the answers as said, ask only its *Still to ask me* rows, start the Claude Design prototype from theirs, and run its `new --from` yourself once it's approved (discovery.md, *Starting from the app builder*).
+**From the app builder?** The usual way in: a prompt with a submission's brief link, carrying the owner's answers, the prototype they tapped through and the command that creates the app. Take the answers as said, ask only its *Still to ask me* rows, start the Claude Design prototype from theirs, screen for screen, with every one of the owner's notes on it made (*My notes on the prototype*), and run its `new --from` yourself once it's approved (discovery.md, *Starting from the app builder*).
+The prototype and those notes are the most important thing the builder hands over: nothing in them is dropped.
 
 - **Know the subject**: once the idea says what it's about, research it as an expert coach knows it (its sessions and exercises, grades, milestones, tests, injuries and the devices people log with) and offer those back as picks, never general ones (discovery.md, *Know the subject*).
 - **A heads-up first**: about twelve questions in three parts (the idea, how it works, how it looks and the practical bits), with where they are on every turn.
@@ -60,7 +61,7 @@ Before the first screen, the logo round: the owner's artwork traced, or three or
 A fresh review, then the owner gets the link that plays it, with the decisions taken (the kind, the navigation, the colour scheme and the logo the owner picked) and the open questions.
 Revise the same canvas until they say build it. [reference/prototype.md](reference/prototype.md).
 
-**Nothing is created until the owner approves the prototype.**
+**Nothing is created until the owner approves the prototype**, and from the app builder, the owner isn't asked to approve it while one of their notes on its prototype is still open.
 An app already made by hand without one gets one now, before any design or feature work.
 
 ## 4. Create it
@@ -74,7 +75,7 @@ npx github:rhoneybul/fohm-scaffold new <folder> --name "<Name>" --idea "<idea>" 
   --support-email <email> --domain <domain> --bundle-id <id> --scheme <id> [--accent "#hex"] --json
 ```
 
-From the app builder, run the brief's own command, one flag: `new [<folder>] --from <brief.json link or file>` takes the brief's answers as the flags (any flag given beside it wins: the name, the operator, the domain, the app id the chat settled) and keeps the brief as `docs/BRIEF.md`.
+From the app builder, run the brief's own command, one flag: `new [<folder>] --from <brief.json link or file>` takes the brief's answers as the flags (any flag given beside it wins: the name, the operator, the domain, the app id the chat settled) and keeps the brief as `docs/BRIEF.md`, and the builder's prototype with the owner's notes as `docs/PROTOTYPE.md`, each note a box to tick.
 
 It copies the template, fills in the values, writes the workflows, runs `npm install`, and never prompts without a terminal.
 Outside a git repository it makes a repository of its own; inside one, the app is a folder of it, its workflows at the repository's root scoped to the folder (`--in-repo no` to refuse).
