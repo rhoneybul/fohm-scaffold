@@ -16,6 +16,7 @@ Take the time it needs: tell the person it's under way in a line, then do the wo
 - The business's own site and channels, fetched: what it sells, its prices, its levels and programmes, its words, its photos.
 - The owner's references from Mobbin, the screens they were shown in discovery, and what they said they like about each: that, not the app's name, is what each screen takes.
 - The house style (the app-design skill's `reference/house-style.md`) and the template's `DESIGN.md` and `src/lib/theme.ts`: the faces, the tokens and the kit's components, so the build can match the prototype screen for screen.
+- From the app builder, the look the owner approved (the brief's *The look I approved*): its faces, its logo, its colours and corners. The canvas is drawn in those faces, loaded from Google Fonts, and `new` gets them as `--faces` (the brief carries it), so the app ships the type the owner saw; never the house pairing in their place, and never a face the app won't load.
 - What Naz and Etapa already have for any screen here ([borrow.md](borrow.md)), and the earlier prototypes in the account (the artifact tools' `list_artifacts` with type `Design`): the finish expected.
 - Open-licence photos for every slot, each with its credit (the app-design skill's `reference/photos.md`).
 
@@ -27,6 +28,7 @@ Each decision goes on the canvas's brief and in the message to the owner, so the
 The prototype is the app with its own mark, never the template's placeholder ring and dot or the name set in type.
 So the logo round (the app-design skill's `reference/logo.md`) runs here, once the name is chosen and before the first artboard:
 
+- From the app builder with a mark the owner picked in its logo round (the brief's *The look I approved*; in an app already made, `docs/PROTOTYPE.md` and `src/lib/logo.ts`), that mark is the logo: no round, no new concepts, and it's drawn on every artboard as it is. The owner approved the builder's prototype with it, so a different mark here is a different app from the one they chose. Refine it only when they ask.
 - With the owner's artwork, it's traced: one option, theirs, and the other options are only the lockups (the mark beside the name, the name under it) and the icon's ground.
 - Without it, three or four concepts, each a different idea about the product (a place, a motion, a letterform, an object), on the 512 grid, in the picked scheme's ink and accent; the `logo-designer` skill if it's there.
 - Each concept on one sheet at 1024, 180, 58 and 29 px and a 32 px favicon, on light and dark, judged at 29 px first: `npx tsx scripts/brand-assets.ts --sheet concepts.png concepts/*.svg` in a scaffold's `template/`, or drawn on the canvas.

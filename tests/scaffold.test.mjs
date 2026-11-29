@@ -7,6 +7,7 @@ import path from 'node:path';
 import { test } from 'node:test';
 
 import { newApp } from '../lib/generate.mjs';
+import { FACES, FACE_IDS } from '../lib/faces.mjs';
 import { QUESTIONS, countryCode, resolveOptions } from '../lib/options.mjs';
 
 const CLI = path.join(import.meta.dirname, '..', 'bin', 'fohm-scaffold.mjs');
@@ -301,4 +302,24 @@ test('the App Store listing carries the app: its name, who runs it, its addresse
   const g = JSON.parse(read(game, 'store.config.json')).apple;
   assert.deepEqual(g.categories[0], ['GAMES', 'GAMES_CASUAL']);
   assert.match(g.info['en-US'].subtitle, /TO FILL/, 'a tagline over 30 characters leaves the subtitle to write');
+});
+
+test('faces: the house pairing by default; each other pairing is loaded from a package the template ships', () => {
+  assert.equal(resolveOptions({ name: 'X' }).options.faces, 'grotesk');
+  assert.match(resolveOptions({ name: 'X', faces: 'comic' }).errors.join(' '), /faces must be one of grotesk, serif, clean, rounded/);
+  const deps = JSON.parse(read(path.join(import.meta.dirname, '..', 'template'), 'package.json')).dependencies;
+  for (const faces of FACE_IDS) {
+    const dir = path.join(tmp(), faces);
+    assert.equal(newApp({ name: 'Tide', faces }, { dir, git: false }).ok, true);
+    const fonts = read(dir, 'src/lib/fonts.ts');
+    const imports = [...fonts.matchAll(/import \{ (\w+) \} from '@expo-google-fonts\/([a-z-]+)\/(\w+)';/g)];
+    assert.equal(imports.length, 7, `${faces}: every weight the template loads`);
+    for (const [, name, pkg, weight] of imports) {
+      assert.ok(deps[`@expo-google-fonts/${pkg}`], `${faces}: ${pkg} is in the template's package.json`);
+      assert.ok(name.endsWith(`_${weight}`), `${faces}: ${name} is the file ${weight} exports`);
+    }
+    const [display] = FACES[faces].display;
+    assert.match(read(dir, 'DESIGN.md'), new RegExp(`\\*\\*${display} 600\\*\\*`), `${faces}: DESIGN.md names the faces it ships`);
+    if (faces !== 'grotesk') assert.doesNotMatch(fonts + read(dir, 'scripts/og-image.ts'), /SpaceGrotesk|space-grotesk/);
+  }
 });

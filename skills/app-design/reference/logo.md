@@ -4,6 +4,12 @@ After the name, before the first screen of the prototype (the new-app skill's `r
 The owner picks it there, it's drawn on every artboard where the app signs itself, and after `new` it goes into code as below.
 An app made without a prototype runs the round before its brand assets.
 
+## Picked on the app builder's prototype
+
+The owner chose a mark in the builder's logo round and approved its prototype with it: that mark is the logo, and no round runs.
+`new --from` writes it into `src/lib/logo.ts` (`MARK_PATH`, on a 100 square: `BOX`); run `npm run brand` and draw it as it is on the Claude Design canvas.
+Refine it only when the owner asks, and show them the refined one beside theirs before it replaces it.
+
 ## With the owner's artwork
 
 - Trace it from `assets/brand/` into the mark's geometry in `src/lib/logo.ts`; never redraw it by hand.

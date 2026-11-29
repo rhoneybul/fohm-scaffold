@@ -23,16 +23,24 @@ jobs:
     timeout-minutes: 30
     strategy:
       matrix:
-        kind: [coaching, app, game]
+        # Each kind in another of the app builder's font pairings, so every pairing typechecks and bundles (lib/faces.mjs); the template itself is the house pairing.
+        include:
+          - kind: coaching
+            faces: serif
+          - kind: app
+            faces: clean
+          - kind: game
+            faces: rounded
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
       - name: Generate
-        run: node bin/fohm-scaffold.mjs new "$RUNNER_TEMP/made" --name "Made $KIND" --kind "$KIND" --domain made.example.org --country UK --registration "company number 01234567, registered in England and Wales" --no-install --json
+        run: node bin/fohm-scaffold.mjs new "$RUNNER_TEMP/made" --name "Made $KIND" --kind "$KIND" --faces "$FACES" --domain made.example.org --country UK --registration "company number 01234567, registered in England and Wales" --no-install --json
         env:
           KIND: ${{ matrix.kind }}
+          FACES: ${{ matrix.faces }}
       - name: Install and typecheck
         working-directory: ${{ runner.temp }}/made
         run: npm ci && npm run typecheck
