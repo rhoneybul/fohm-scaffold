@@ -124,12 +124,14 @@ const WITH_PROTOTYPE = {
   notes: [
     { screen: 'join', title: 'Join your school', text: 'Use a <b>coach code</b> here' },
     { title: 'The prototype', text: 'Less orange overall' },
+    { screen: 'level', title: 'Your level', text: 'Ages < 10 and > 5 only' },
   ],
 };
 
 test('the brief keeps the prototype and every note, clean', () => {
   const b = parseBrief(WITH_PROTOTYPE);
-  assert.equal(b.notes.length, 2);
+  assert.equal(b.notes.length, 3);
+  assert.equal(b.notes[2].text, 'Ages < 10 and > 5 only', 'a < or > in a sentence is kept');
   assert.equal(b.notes[0].text, 'Use a coach code here', 'no markup from a note');
   assert.equal(b.screens.length, 3);
   assert.equal(b.plan.units[1].id, 'dash');
@@ -146,7 +148,7 @@ test('new --from keeps the prototype and the owner’s notes as docs/PROTOTYPE.m
   assert.match(md, /- \[ \] \*\*Join your school\*\* \(screen `join`\): Use a coach code here/);
   assert.match(md, /- \[ \] \*\*The prototype\*\*: Less orange overall/);
   assert.match(md, /Join your school \(`join`\)\. \*\*Note:\*\* Use a coach code here/);
-  assert.match(md, /Your level \(`level`\)\n/);
+  assert.match(md, /Your level \(`level`\)\. \*\*Note:\*\* Ages < 10 and > 5 only/);
   assert.match(md, /The owner isn't asked to approve the prototype while a box is open/);
   assert.ok(!fs.existsSync(path.join(dir, 'docs', 'prototype')), 'a link it couldn’t fetch leaves no pages, and nothing fails');
 });
