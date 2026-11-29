@@ -178,3 +178,34 @@ test('new --from a link keeps the prototype’s own pages, in case its link stop
     server.close();
   }
 });
+
+test('the look the owner approved: the faces the prototype was drawn in and the logo they picked are the app’s', () => {
+  const dir = path.join(tmp(), 'tide');
+  const look = { faces: 'serif', mark: 'M12 12L88 12 88 88z', accent: '#2f6b4f', canvas: 'light', corners: 'soft', home: 'photo', palette: { bg: '#F2F2F6', tint: 'not a colour' } };
+  const brief = path.join(tmp(), 'brief.json');
+  fs.writeFileSync(brief, JSON.stringify({ ...BRIEF, look, plan: { summary: 'A prototype.', units: [] } }));
+  const r = JSON.parse(execFileSync('node', [CLI, 'new', dir, '--from', brief, '--no-git', '--no-install', '--json'], { encoding: 'utf8' }));
+  assert.equal(r.ok, true);
+  assert.equal(r.options.faces, 'serif', 'the look says the faces when the options don’t');
+  const fonts = read(dir, 'src/lib/fonts.ts');
+  assert.match(fonts, /@expo-google-fonts\/fraunces\/600SemiBold/);
+  assert.match(fonts, /Fraunces_600SemiBold/);
+  assert.match(fonts, /@expo-google-fonts\/dm-sans\/400Regular/, 'serif keeps DM Sans for the text');
+  assert.doesNotMatch(fonts, /SpaceGrotesk|space-grotesk/);
+  const logo = read(dir, 'src/lib/logo.ts');
+  assert.match(logo, /export const MARK_PATH = 'M 12 12 L 88 12 88 88 Z';/);
+  assert.match(logo, /export const BOX = \{ x: 0, y: 0, size: 100 \};/);
+  assert.doesNotMatch(logo, /RING|placeholder/);
+  const proto = read(dir, 'docs/PROTOTYPE.md');
+  assert.match(proto, /## The look the owner approved/);
+  assert.match(proto, /Fraunces for what's read first, DM Sans for the rest/);
+  assert.match(proto, /no logo round/);
+  assert.match(proto, /the scheme's shades #F2F2F6 \(bg\)\./, 'a shade that isn’t a colour is left out');
+});
+
+test('a look with no mark picked leaves the template’s mark, for the logo round', () => {
+  const b = parseBrief({ ...BRIEF, look: { faces: 'nope', mark: '<script>', icon: 'a ring' } });
+  assert.equal(b.look.faces, 'grotesk');
+  assert.equal(b.look.mark, '');
+  assert.equal(b.input.faces, undefined, 'an unknown pairing in the look sets nothing');
+});

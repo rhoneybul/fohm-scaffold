@@ -26,7 +26,7 @@ const HELP = `fohm-scaffold: make a new app from the template
       [--inspiration "Speak, Ahead"] [--tagline ..] [--member-word ..] [--owner-word ..]
       [--operator ..] [--country ..] [--registration ..] [--address ..]
       [--support-email ..] [--domain ..] [--bundle-id ..] [--scheme name] [--accent #hex]
-      [--no-git] [--no-install] [--in-repo [no]] [--yes] [--json]
+      [--faces grotesk|serif|clean|rounded] [--no-git] [--no-install] [--in-repo [no]] [--yes] [--json]
 
   schemes [--idea ..] [--business ..] [--inspiration ..] [--kind ..] [--count 4] [--json]
       The colour schemes that suit the app best (from what it's about and the apps
