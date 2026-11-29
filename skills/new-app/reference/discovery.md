@@ -10,13 +10,13 @@ The app builder (fohm's site, `/app-builder`) is the usual way in: the owner ans
 The scaffold is driven from Claude, never run by hand first: the brief carries what Claude needs to run it.
 
 - **The answers** are rows *said* (the idea, the business, the kind and the coach, the app's own features with how each works, looks and what it reads, the name and whether it's final, what people are here for and work towards, their content, the apps they like, the colour, the logo, the photo, the audience and the ambition).
-- **The prototype** they tapped through is described screen by screen under *The prototype*, with a link to it: the first draft of the Claude Design prototype ([prototype.md](prototype.md)).
-- **My notes on the prototype**, when it's there, is what the owner wrote on its screens as they tapped through, a screen to a line: changes they asked for, as said as any answer. Make each one on the Claude Design prototype, or say in a line why not, and list them on the checklist until they're done ([prototype.md](prototype.md)).
+- **The prototype** they tapped through is described under *The prototype*, the builder's plan part by part with every screen and the owner's note under it, and a link to it: the first draft of the Claude Design prototype ([prototype.md](prototype.md)).
+- **My notes on the prototype**, when it's there, is what the owner wrote on its screens as they tapped through, a checklist with each note's screen: changes they asked for, as said as any answer. Make each one on the Claude Design prototype, or say in a line why not, and keep them on the checklist until they're done; the owner isn't asked to approve it while one is open ([prototype.md](prototype.md)).
 - **The subject**, when it's there, is what the builder found on the web about the activity the app is about, with its sources: start from it ([Know the subject](#know-the-subject)), checking each fact against its source before it goes into the app.
 - **Still to ask me** is what's left: run the chat on those rows only, with the heads-up recounted to what's left (often one part, five or six questions), then the end of the chat as below.
 - **Create it** has the command, `new --from <brief.json>`: Claude runs it itself once the name is settled and the prototype approved, with a flag beside it for each answer the chat changed or settled.
 
-An app already made from a brief keeps it as `docs/BRIEF.md`: read it the same way.
+An app already made from a brief keeps it as `docs/BRIEF.md`, and the prototype with the owner's notes as `docs/PROTOTYPE.md` (its pages in `docs/prototype/`): read them the same way.
 
 ## Know the subject
 

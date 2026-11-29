@@ -10,7 +10,7 @@ Nothing is created or built until they approve it.
 Take the time it needs: tell the person it's under way in a line, then do the work before drawing anything.
 
 - From the app builder, the prototype the owner already tapped through (the brief's *The prototype*, and its link): the first draft, screen for screen; the canvas starts from it and builds out (the workflow in full, sign-in, the paywall, Account), never starts again from the template.
-- From the app builder, the owner's notes on that prototype (the brief's *My notes on the prototype*, a screen to a line): each is a change they asked for on that screen. Make it on the canvas, and when sending the link, say for each note what changed, or in a line why it didn't.
+- From the app builder, the owner's notes on that prototype (the brief's *My notes on the prototype*, a checklist, each with its screen; in an app already made, `docs/PROTOTYPE.md`): each is a change they asked for on that screen, as said as any answer. Make every one on the canvas before the first send; none is dropped, and one that can't be made gets a line saying why.
 - The brief from the discovery chat (`brief.md`, [discovery.md](discovery.md)) and the research (the SKILL's step 2): who it's for, the workflow they confirmed, the insight, the numbers with their sources.
 - What it doesn't do (the brief's second row): no screen, tab or button for any of it.
 - The business's own site and channels, fetched: what it sells, its prices, its levels and programmes, its words, its photos.
@@ -98,10 +98,11 @@ Every screen:
 
 1. A fresh reviewer before the owner sees it, as for a build: a new agent with the canvas, the references, the house style and the checklist, asked where the prototype differs from them, where the mark is missing or isn't the chosen one, which of the workflow's steps it skips or skims, and where the journey breaks (a dead end, a screen Play can't reach). Fix it, and look again.
 2. The canvas starts private: the person shares it with the owner from the canvas (the agent can't change who sees it).
-3. Send the owner the link that plays it (`<link>#play-Main`), with a line on each decision taken (the kind, the navigation, the colour scheme, the logo) and the research's open questions.
+3. Send the owner the link that plays it (`<link>#play-Main`), with a line on each decision taken (the kind, the navigation, the colour scheme, the logo) and the research's open questions; from the app builder, with each of their notes and what changed for it, or why not.
 4. The owner comments on the canvas or replies; revise the same canvas and send it again, round after round, until they say build it.
 
 Nothing is created or built before they do: their approval is the gate to the SKILL's step 4.
+From the app builder, don't ask for it while one of the owner's notes is still open: each is made, or the owner has agreed to leave it.
 
 ## 5. Once it's approved
 
@@ -109,6 +110,7 @@ Nothing is created or built before they do: their approval is the gate to the SK
 - The chosen mark goes into `src/lib/logo.ts` (`MARK_PATH`, `BOX`) straight after `new`, and `npm run brand` draws the icons, the favicon and the splash from it; the kit's `Lockup` and `Mark` (`src/components/logo-loader.tsx`) put it on the landing, sign-in and the dashboard, and `LogoLoader` on every loading state, so the build matches the prototype with nothing else to change.
 - The workflow goes into `PRODUCT.md` as the one job, step by step.
 - Its link goes in the app's `DESIGN.md` under *Prototype*, with the date it was approved.
+- From the app builder, `new --from` keeps the builder's prototype and the owner's notes as `docs/PROTOTYPE.md` (its pages in `docs/prototype/`): tick each note there as it's made, and say in a line under any left why.
 - The app-design skill builds to it: the direction contract's STORY names the prototype's screen each screen follows, and every review compares the screenshots with it.
 - Its words become the app's: onboarding's steps (`ONBOARDING`), the landing's lines, the empty states.
 - The build reads its screens from the canvas itself (the artifact tools' `list_files` and `read_file`), or from Claude Design's handoff to Claude Code.

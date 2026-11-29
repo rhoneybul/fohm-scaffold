@@ -9,7 +9,7 @@ The house style is the app's `DESIGN.md`: the Naz and Etapa family, with Space G
 The owner's references from Mobbin are adopted **within** it, never instead of it.
 Strong consistency comes from building only with the kit: every screen is the same components on the same tokens.
 
-**The approved prototype comes first.** The owner taps through their app on a Claude Design canvas and approves it before anything is created (the new-app skill, step 3, and its `reference/prototype.md`); its link is in `DESIGN.md` under *Prototype*.
+**The approved prototype comes first.** The owner taps through their app on a Claude Design canvas and approves it before anything is created (the new-app skill, step 3, and its `reference/prototype.md`); its link is in `DESIGN.md` under *Prototype*. From the app builder, `docs/PROTOTYPE.md` has the owner's notes on the first draft: the build keeps every one the approved prototype made.
 The screens are built to it: it already answered the three questions below, the contract follows it screen by screen, and every review compares with it.
 An app with no prototype gets one before any screen is designed.
 

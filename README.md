@@ -41,7 +41,7 @@ npx github:rhoneybul/fohm-scaffold new my-app --name "Tide Pool" --kind coaching
 | `--operator`, `--country`, `--registration`, `--address` | who runs it, where, and its registration and office, for the terms |
 | `--support-email`, `--domain`, `--bundle-id` | contact, domain, the iOS and Android id |
 | `--scheme`, `--accent` | the colour scheme, a whole palette (the accent and the neutrals with it), named from `fohm-scaffold schemes`; or `--accent "#hex"` to build one around the owner's own colour. Neither: the one that suits the idea and the liked apps best |
-| `--from <link\|file>` | an app builder brief (a submission's `brief.json`, or the file): its answers are the flags, any flag given beside it wins, and the brief is kept as `docs/BRIEF.md` for the new-app skill; the folder defaults to the slug |
+| `--from <link\|file>` | an app builder brief (a submission's `brief.json`, or the file): its answers are the flags, any flag given beside it wins, and the brief is kept as `docs/BRIEF.md` for the new-app skill, the prototype the owner tapped through and their notes on it as `docs/PROTOTYPE.md` (its pages in `docs/prototype/`); the folder defaults to the slug |
 | `--in-repo [no]` | inside a git repository the app is a folder of it, its workflows at the root scoped to the folder; `no` for a repository of its own |
 | `--no-git`, `--no-install`, `--yes`, `--json` | skip `git init` or `npm install`; never prompt; print JSON |
 
