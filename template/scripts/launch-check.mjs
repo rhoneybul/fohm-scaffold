@@ -325,12 +325,13 @@ export function checkHealth({ app, live }) {
   ];
 }
 
-// ── Optional integrations ────────────────────────────────────────────────────
+// ── Integrations ────────────────────────────────────────────────────────────
 
 /** Each integration: what /api/health says, else the Vercel variables it needs. */
 export const INTEGRATIONS = [
-  { name: 'Errors (Sentry)', health: 'sentry', vars: ['SENTRY_DSN'], ref: 'sentry.md' },
-  { name: 'Analytics (PostHog)', health: 'posthog', vars: ['POSTHOG_KEY'], ref: 'posthog.md' },
+  // On from day one, for every app (Robert, Nov 2026): missing until they're on, not optional.
+  { name: 'Errors (Sentry)', health: 'sentry', vars: ['SENTRY_DSN'], ref: 'sentry.md', dayOne: true },
+  { name: 'Analytics (PostHog)', health: 'posthog', vars: ['POSTHOG_KEY'], ref: 'posthog.md', dayOne: true },
   { name: 'Email (Resend)', health: 'email', vars: ['RESEND_API_KEY', 'EMAIL_FROM'], ref: 'resend.md' },
   { name: 'Payments (Stripe)', health: 'billing', vars: ['STRIPE_SECRET_KEY', 'STRIPE_WEBHOOK_SECRET'], ref: 'stripe.md' },
   { name: 'The AI assistant (Claude)', health: 'ai', vars: ['ANTHROPIC_API_KEY'], ref: 'claude.md' },
@@ -340,19 +341,22 @@ export const INTEGRATIONS = [
 ];
 
 export function checkIntegrations({ app, live, vercel }) {
-  const I = 'Optional integrations';
+  const I = 'Integrations';
   return INTEGRATIONS.filter((i) => !i.only || i.only(app)).map((i) => {
+    const required = Boolean(i.dayOne);
+    const off = required ? MISSING : OFF;
+    const fix = (vars) => (required ? `${vars.join(' and ')} in Doppler (apps, under the app's prefix), then \`fohm-scaffold sync --app <PREFIX> --redeploy\`: on from day one.` : `${vars.join(' and ')} in Vercel when the owner wants it.`);
     if (live.health?.integrations) {
       const on = Boolean(live.health.integrations[i.health]);
-      return on ? item(I, i.name, DONE, { detail: 'on (/api/health)', required: false })
-        : item(I, i.name, OFF, { detail: 'off (/api/health)', fix: `${i.vars.join(' and ')} in Vercel when the owner wants it.`, ref: i.ref, required: false });
+      return on ? item(I, i.name, DONE, { detail: 'on (/api/health)', required })
+        : item(I, i.name, off, { detail: 'off (/api/health)', fix: fix(i.vars), ref: i.ref, required });
     }
     if (vercel) {
       const lacking = i.vars.filter((v) => !vercel.has(v));
-      if (!lacking.length) return item(I, i.name, DONE, { detail: 'its variables are in Vercel', required: false });
-      return item(I, i.name, OFF, { detail: lacking.length < i.vars.length ? `lacks ${lacking.join(', ')}` : 'no variables in Vercel', fix: `${lacking.join(' and ')} in Vercel when the owner wants it.`, ref: i.ref, required: false });
+      if (!lacking.length) return item(I, i.name, DONE, { detail: 'its variables are in Vercel', required });
+      return item(I, i.name, off, { detail: lacking.length < i.vars.length ? `lacks ${lacking.join(', ')}` : 'no variables in Vercel', fix: fix(lacking), ref: i.ref, required });
     }
-    return item(I, i.name, NOT_CHECKED, { detail: 'neither /api/health nor Vercel could be read', ref: i.ref, required: false });
+    return item(I, i.name, NOT_CHECKED, { detail: 'neither /api/health nor Vercel could be read', ref: i.ref, required });
   });
 }
 
