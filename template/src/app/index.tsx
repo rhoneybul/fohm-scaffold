@@ -13,7 +13,7 @@ import { useStore } from '@/lib/store';
 /**
  * Sends each person where they belong: signed out → the landing page on the
  * web, onboarding on a first open in the apps (a coaching app's) and sign-in
- * after it; owner → dashboard; a member with answers waiting from onboarding
+ * after it (the team's dashboard is its own login, at /admin); a member with answers waiting from onboarding
  * signed out → those saved to their account, and on to where its end leads;
  * a member onboarding hasn't asked yet → onboarding (docs/ONBOARDING.md);
  * else home.
@@ -26,7 +26,6 @@ export default function Index() {
   if (!ready || deviceSeen === null || (me?.role === 'member' && carry === 'checking')) return <PageLoader />;
   if (who && 'needsProfile' in who) return <Redirect href="/sign-in" />;
   if (!me) return isWeb ? <Landing /> : <Redirect href={deviceSeen || !isCoaching() ? '/sign-in' : '/onboarding'} />;
-  if (me.role === 'owner' || me.role === 'coach') return <Redirect href="/admin" />;
   if (carry === 'started') return <Redirect href={(ONBOARDING.end ?? '/home') as any} />;
   // An app with programs says whether the member has one (Strawberry Fields: programsOf), so a member on one isn't asked.
   if (isCoaching() && asksAtOpen({ role: me.role, record: me.onboarding, hasProgram: false, deviceSeen })) return <Redirect href="/onboarding" />;

@@ -1,7 +1,8 @@
 /**
- * The signed-in person's account (Supabase Auth token required).
- *   GET    /api/accounts                         → { user } or 404 { needsProfile: true, email }
- *   POST   /api/accounts { name, role, ownerCode? } → { user }  (creates the profile once)
+ * The signed-in person's account on this side (Supabase Auth token required;
+ * the dashboard's requests name their side, api/_lib/access.ts).
+ *   GET    /api/accounts                         → { user, admin } or 404 { needsProfile: true, email }; on the dashboard, an admin's team account is made on the first look, and anyone else gets 403 { notTeam: true } (without coaches)
+ *   POST   /api/accounts { name, coachCode? }    → { user }  (creates the profile once: a member's in the app, a coach's on the dashboard)
  *   POST   /api/accounts { action: 'plan', memberId, plan: 'pro'|'free' } → { user }  (owner only: give Pro, or take it back)
  *   POST   /api/accounts { action: 'assign', memberId, coachId|null } → { user }  (owner only: a member's coach)
  *   POST   /api/accounts { action: 'reset', memberId } → { user }  (owner only: onboarding again, their level and answers cleared)
@@ -9,9 +10,11 @@
  *   POST   /api/accounts { action: 'invite' }    → { link|null, joined }  (the caller's invite link, made once with Tapp, and how many joined through it)
  *   POST   /api/accounts { action: 'claim', code|channel } → { outcome }  (from a new member's phone: the invite or /go channel it installed through)
  *   DELETE /api/accounts                         → { deleted }  (the account and its login, for good; its subscription stops first)
- * Owner accounts need the server-side OWNER_CODE, coach accounts COACH_CODE.
+ * The app only ever makes a member's account. The team's are their OWNER_EMAIL
+ * logins on the dashboard; coach accounts need COACH_CODE there.
  */
-import { accountForAuthUser, authUserFrom, isOwnerEmail, requireCoachCode, requireOwnerCode } from './_lib/access.js';
+import { ROLES_ON, accountFor, actorFrom, authUserFrom, coachCode, isAdmin, requireCoachCode, requireOwner, sideOf } from './_lib/access.js';
+import type { AuthUser } from './_lib/auth.js';
 import { capture } from './_lib/analytics.js';
 import { HttpError, handle, sql, toRecord, toRow } from './_lib/db.js';
 import { welcome } from './_lib/notify.js';
@@ -30,33 +33,45 @@ const own = (user: Record<string, unknown>) => {
 
 export const GET = handle(async (req) => {
   const authUser = await authUserFrom(req);
-  const user = await accountForAuthUser(authUser);
-  if (!user) return Response.json({ needsProfile: true, email: authUser.email }, { status: 404 });
-  await noteSeen(user.id, req.headers);
-  return Response.json({ user: own(user) });
+  const side = sideOf(req);
+  const user = (await accountFor(authUser, side)) ?? (side === 'dashboard' && isAdmin(authUser) ? await teamAccount(authUser) : null);
+  if (!user) {
+    if (side === 'dashboard' && !coachCode()) return Response.json({ error: 'This dashboard is for the team.', notTeam: true }, { status: 403 });
+    return Response.json({ needsProfile: true, email: authUser.email }, { status: 404 });
+  }
+  await noteSeen(user.id as string, req.headers);
+  return Response.json({ user: own(user), admin: isAdmin(authUser) });
 });
+
+/** An admin's account on the dashboard, made the first time they open it: the team, which members never see as a person. */
+async function teamAccount(authUser: AuthUser) {
+  const db = sql();
+  const row = { ...toRow('users', { id: newId(), role: 'owner', name: 'The team', email: authUser.email }), auth_user_id: authUser.id };
+  const [inserted] = await db`insert into accounts ${db(row)} on conflict do nothing returning *`;
+  return inserted ? toRecord('users', inserted) : accountFor(authUser, 'dashboard');
+}
 
 export const POST = handle(async (req) => {
   const authUser = await authUserFrom(req);
   const body = (await req.json().catch(() => null)) as Record<string, unknown> | null;
   if (!body) throw new HttpError(400, 'Invalid JSON');
 
-  if (body.action === 'assign') return assignCoach(authUser.id, String(body.memberId ?? ''), body.coachId ? String(body.coachId) : null);
-  if (body.action === 'plan') return setPlanByOwner(authUser.id, String(body.memberId ?? ''), body.plan === 'pro' ? 'pro' : 'free');
-  if (body.action === 'reset') return resetOnboarding(authUser.id, String(body.memberId ?? ''));
-  if (body.action === 'remove') return removeAccount(authUser.id, String(body.memberId ?? ''));
-  if (body.action === 'invite') return invite(authUser.id);
-  if (body.action === 'claim') return claim(authUser.id, body);
+  if (body.action === 'assign') return assignCoach(req, String(body.memberId ?? ''), body.coachId ? String(body.coachId) : null);
+  if (body.action === 'plan') return setPlanByOwner(req, String(body.memberId ?? ''), body.plan === 'pro' ? 'pro' : 'free');
+  if (body.action === 'reset') return resetOnboarding(req, String(body.memberId ?? ''));
+  if (body.action === 'remove') return removeAccount(req, String(body.memberId ?? ''));
+  if (body.action === 'invite') return invite(authUser);
+  if (body.action === 'claim') return claim(authUser, body);
 
-  const existing = await accountForAuthUser(authUser);
+  const side = sideOf(req);
+  if (side === 'dashboard' && isAdmin(authUser)) return Response.json({ user: own((await accountFor(authUser, side)) ?? (await teamAccount(authUser))!) });
+  const existing = await accountFor(authUser, side);
   if (existing) return Response.json({ user: own(existing) });
 
-  const byEmail = isOwnerEmail(authUser);
-  const role = byEmail || body.role === 'owner' ? 'owner' : body.role === 'coach' ? 'coach' : 'member';
+  const role = side === 'dashboard' ? 'coach' : 'member';
   const name = String(body.name ?? '').trim().slice(0, 80);
   if (!name) throw new HttpError(400, 'Enter your name');
-  if (role === 'owner' && !byEmail) requireOwnerCode(body.ownerCode);
-  if (role === 'coach') requireCoachCode(body.ownerCode);
+  if (role === 'coach') requireCoachCode(body.coachCode);
 
   const db = sql();
   const row = { ...toRow('users', { id: newId(), role, name, email: authUser.email }), auth_user_id: authUser.id };
@@ -70,10 +85,9 @@ export const POST = handle(async (req) => {
 });
 
 /** The owner assigns a member to a coach (or to nobody, null). */
-async function assignCoach(authUserId: string, memberId: string, coachId: string | null) {
+async function assignCoach(req: Request, memberId: string, coachId: string | null) {
+  requireOwner(await actorFrom(req));
   const db = sql();
-  const [owner] = await db`select role from accounts where auth_user_id = ${authUserId}`;
-  if (owner?.role !== 'owner') throw new HttpError(403, 'Only the owner can do that');
   if (coachId) {
     const [coach] = await db`select 1 from accounts where id = ${coachId} and role = 'coach'`;
     if (!coach) throw new HttpError(404, 'Coach not found');
@@ -84,10 +98,9 @@ async function assignCoach(authUserId: string, memberId: string, coachId: string
 }
 
 /** The owner gives a member Pro (no end date), or takes it back. Pro a member pays for is Stripe's to change. */
-async function setPlanByOwner(authUserId: string, memberId: string, plan: 'pro' | 'free') {
+async function setPlanByOwner(req: Request, memberId: string, plan: 'pro' | 'free') {
+  requireOwner(await actorFrom(req));
   const db = sql();
-  const [owner] = await db`select role from accounts where auth_user_id = ${authUserId}`;
-  if (owner?.role !== 'owner') throw new HttpError(403, 'Only the owner can do that');
   const [member] = await db`select plan, plan_source from accounts where id = ${memberId} and role = 'member'`;
   if (!member) throw new HttpError(404, 'Member not found');
   if (member.plan_source === 'stripe' && member.plan === 'pro') throw new HttpError(409, 'This member pays for Pro. Manage it in Stripe.');
@@ -98,15 +111,9 @@ async function setPlanByOwner(authUserId: string, memberId: string, plan: 'pro' 
   return Response.json({ user: toRecord('users', row) });
 }
 
-async function requireOwner(authUserId: string) {
-  const [owner] = await sql()`select id, role from accounts where auth_user_id = ${authUserId}`;
-  if (owner?.role !== 'owner') throw new HttpError(403, 'Only the owner can do that');
-  return owner.id as string;
-}
-
 /** The owner sends a member back through onboarding: their level, answers and when they were placed are cleared; what they did stays. */
-async function resetOnboarding(authUserId: string, memberId: string) {
-  await requireOwner(authUserId);
+async function resetOnboarding(req: Request, memberId: string) {
+  requireOwner(await actorFrom(req));
   const [row] = await sql()`update accounts set level = null, assessment = null, assessed_at = null, onboarding = null, updated_at = now() where id = ${memberId} and role = 'member' returning *`;
   if (!row) throw new HttpError(404, 'Member not found');
   await capture(memberId, 'onboarding_reset');
@@ -118,8 +125,8 @@ async function resetOnboarding(authUserId: string, memberId: string) {
  * would from their own account: billing stops first, then their rows go and
  * their login with them. Never an owner's: an owner leaves from their own.
  */
-async function removeAccount(authUserId: string, memberId: string) {
-  await requireOwner(authUserId);
+async function removeAccount(req: Request, memberId: string) {
+  requireOwner(await actorFrom(req));
   const db = sql();
   const [account] = await db`select id, role, auth_user_id, stripe_subscription_id, stripe_extra_subscription from accounts where id = ${memberId}`;
   if (!account) throw new HttpError(404, 'Member not found');
@@ -142,10 +149,16 @@ async function stopBilling(ids: (string | null | undefined)[], failure: string) 
   }
 }
 
-/** The Supabase Auth login goes too, so the email can't sign back in to an empty account. Where the auth schema isn't reachable the account still goes. */
+/**
+ * The Supabase Auth login goes too, so the email can't sign back in to an
+ * empty account, unless it still has an account on the other side (a team
+ * login's member account). Where the auth schema isn't reachable the account still goes.
+ */
 async function dropLogin(authUserId: string | null | undefined) {
   if (!authUserId) return;
   try {
+    const [left] = await sql()`select 1 from accounts where auth_user_id = ${authUserId} limit 1`;
+    if (left) return;
     await sql()`delete from auth.users where id = ${authUserId}`;
   } catch (e: any) {
     console.warn('accounts: kept the auth login of a deleted account:', e?.message);
@@ -153,9 +166,9 @@ async function dropLogin(authUserId: string | null | undefined) {
 }
 
 /** The caller's invite link, made with Tapp the first time they ask and kept; null while Tapp is off or unreachable. */
-async function invite(authUserId: string) {
+async function invite(authUser: AuthUser) {
   const db = sql();
-  const [account] = await db`select id, invite_code, invite_link from accounts where auth_user_id = ${authUserId}`;
+  const [account] = await db`select id, invite_code, invite_link from accounts where auth_user_id = ${authUser.id} and role = 'member'`;
   if (!account) throw new HttpError(403, 'Finish setting up your account first');
   const [{ joined }] = await db`select count(*)::int as joined from accounts where invited_by = ${account.id}`;
   if (account.invite_link) return Response.json({ link: account.invite_link, joined });
@@ -173,9 +186,9 @@ async function invite(authUserId: string) {
  * days of sign-up) or a /go channel (the first one only). An outcome, never
  * an error, so the phone stops asking.
  */
-async function claim(authUserId: string, body: Record<string, unknown>) {
+async function claim(authUser: AuthUser, body: Record<string, unknown>) {
   const db = sql();
-  const [me] = await db`select id, invited_by, came_from, created_at from accounts where auth_user_id = ${authUserId}`;
+  const [me] = await db`select id, invited_by, came_from, created_at from accounts where auth_user_id = ${authUser.id} and role = 'member'`;
   if (!me) throw new HttpError(403, 'Finish setting up your account first');
   const what = readClaim(body);
   let outcome: string;
@@ -199,16 +212,18 @@ async function claim(authUserId: string, body: Record<string, unknown>) {
 }
 
 /**
- * Deletes the caller's account for good: their rows cascade, and their
- * Supabase Auth login goes too, so the email can't sign back in to an empty
- * account. Where the auth schema isn't reachable the account still goes.
+ * Deletes the caller's account on this side for good: their rows cascade, and
+ * their Supabase Auth login goes too once no account is left on it, so the
+ * email can't sign back in to an empty account. Where the auth schema isn't
+ * reachable the account still goes.
  */
 export const DELETE = handle(async (req) => {
   const authUser = await authUserFrom(req);
   const db = sql();
-  const [account] = await db`select stripe_subscription_id, stripe_extra_subscription from accounts where auth_user_id = ${authUser.id}`;
+  const roles = ROLES_ON[sideOf(req)] as string[];
+  const [account] = await db`select stripe_subscription_id, stripe_extra_subscription from accounts where auth_user_id = ${authUser.id} and role = any(${roles})`;
   await stopBilling([account?.stripe_subscription_id, account?.stripe_extra_subscription], 'Your subscription couldn’t be stopped, so your account is still here. Try again in a moment.');
-  const rows = await db`delete from accounts where auth_user_id = ${authUser.id} returning id`;
+  const rows = await db`delete from accounts where auth_user_id = ${authUser.id} and role = any(${roles}) returning id`;
   await dropLogin(authUser.id);
   return Response.json({ deleted: rows[0]?.id ?? null });
 });

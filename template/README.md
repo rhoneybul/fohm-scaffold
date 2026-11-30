@@ -46,9 +46,10 @@ npm run migrate
 npm run serve:local    # the site and the real /api on http://localhost:4321
 ```
 
-To make an owner account, choose "I run ..." when creating an account and
-enter the owner code (`OWNER_CODE` on the server; `change-me` locally). Coaches
-choose "A coach here" with the coach code (`COACH_CODE`; `coach-me` locally).
+The app and the dashboard are two logins. Signing in to the app always makes a
+member's account. The dashboard, at `/admin`, has its own sign-in: put your
+email in `OWNER_EMAIL` (several, comma-separated) and sign in there. Coaches
+sign in there too, with the coach code (`COACH_CODE`; `coach-me` locally).
 
 ## Check it
 

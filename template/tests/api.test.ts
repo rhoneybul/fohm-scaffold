@@ -39,18 +39,28 @@ async function login(): Promise<string> {
   assert.ok(body.access_token, 'local Auth should sign up without email confirmation');
   return body.access_token!;
 }
+/** The dashboard's logins: their requests name its side, as the dashboard's do (src/lib/side.ts). */
+const onDashboard = new Set<string>();
 const call = (fn: (r: Request) => Promise<Response>, token: string, method = 'GET', body?: unknown, query = '') =>
-  fn(new Request(`http://local/api${query}`, { method, headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' }, body: body ? JSON.stringify(body) : undefined }));
+  fn(new Request(`http://local/api${query}`, { method, headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json', ...(onDashboard.has(token) ? { 'x-app-side': 'dashboard' } : {}) }, body: body ? JSON.stringify(body) : undefined }));
+const claims = (token: string) => JSON.parse(Buffer.from(token.split('.')[1], 'base64url').toString()) as { sub: string; email: string };
+/** Puts a login's email on the team (OWNER_EMAIL), beside any already there. */
+const onTeam = (token: string) => (process.env.OWNER_EMAIL = [process.env.OWNER_EMAIL, claims(token).email].filter(Boolean).join(','));
 
 async function person(role: 'member' | 'coach' | 'owner') {
   const token = await login();
-  const code = role === 'owner' ? 'change-me' : role === 'coach' ? 'coach-me' : undefined;
-  const res = await call(accounts.POST, token, 'POST', { name: role, role, ownerCode: code });
-  assert.equal(res.status, 201);
-  const { user } = (await res.json()) as { user: { id: string } };
+  let res: Response;
+  if (role === 'member') res = await call(accounts.POST, token, 'POST', { name: role });
+  else {
+    onDashboard.add(token);
+    if (role === 'owner') onTeam(token);
+    res = role === 'owner' ? await call(accounts.GET, token) : await call(accounts.POST, token, 'POST', { name: role, coachCode: 'coach-me' });
+  }
+  assert.equal(res.status, role === 'owner' ? 200 : 201);
+  const { user } = (await res.json()) as { user: { id: string; role: string } };
+  assert.equal(user.role, role);
   // The Supabase Auth user id: the person's own folder in media storage.
-  const authId = JSON.parse(Buffer.from(token.split('.')[1], 'base64url').toString()).sub as string;
-  return { token, id: user.id, authId };
+  return { token, id: user.id, authId: claims(token).sub };
 }
 const entry = (memberId: string, extra = {}) => ({ id: `ent_${Math.random().toString(36).slice(2)}`, memberId, title: 'Hi', ...extra });
 
@@ -89,24 +99,72 @@ test('the owner sees everything and replies; private notes never reach the membe
   assert.equal(theirs.users[0].ownerNotes, undefined);
 });
 
-test('an owner account needs the owner code', { skip }, async () => {
+test('the app only ever makes a member, whatever is asked, even for the team’s email', { skip }, async () => {
   const token = await login();
-  assert.equal((await call(accounts.POST, token, 'POST', { name: 'x', role: 'owner', ownerCode: 'wrong' })).status, 403);
+  onTeam(token);
+  const res = await call(accounts.POST, token, 'POST', { name: 'x', role: 'owner', ownerCode: 'change-me' });
+  assert.equal(res.status, 201);
+  const body = (await res.json()) as { user: { role: string } };
+  assert.equal(body.user.role, 'member');
+  const looked = (await (await call(accounts.GET, token)).json()) as { user: { role: string }; admin: boolean };
+  assert.deepEqual([looked.user.role, looked.admin], ['member', true], 'the app knows to link a team login to the dashboard');
+  const other = await login();
+  await call(accounts.POST, other, 'POST', { name: 'y' });
+  assert.equal(((await (await call(accounts.GET, other)).json()) as { admin: boolean }).admin, false);
 });
 
-test('whoever signs up with OWNER_EMAIL, confirmed, is the owner without a code', { skip }, async () => {
+test('the dashboard is its own login: the team’s email gets the team’s account beside its member one', { skip }, async () => {
   const token = await login();
-  const email = JSON.parse(Buffer.from(token.split('.')[1], 'base64url').toString()).email as string;
-  process.env.OWNER_EMAIL = email.toUpperCase();
+  onTeam(token);
+  const member = (await (await call(accounts.POST, token, 'POST', { name: 'Rob' })).json()) as { user: { id: string } };
+  onDashboard.add(token);
+  const team = (await (await call(accounts.GET, token)).json()) as { user: { id: string; role: string } };
+  assert.equal(team.user.role, 'owner');
+  assert.notEqual(team.user.id, member.user.id);
+  const all = (await (await call(data.GET, token)).json()) as { users: { id: string }[] };
+  assert.ok(all.users.some((u) => u.id === member.user.id), 'the dashboard sees everyone, the team’s own member account too');
+  onDashboard.delete(token);
+  const back = (await (await call(accounts.GET, token)).json()) as { user: { id: string; role: string } };
+  assert.equal(back.user.id, member.user.id, 'and the app is still the member');
+});
+
+test('the dashboard refuses a login that isn’t on the team', { skip }, async () => {
+  const token = await login();
+  onDashboard.add(token);
+  process.env.COACH_CODE = '';
+  const saved = process.env.VERCEL_ENV;
+  process.env.VERCEL_ENV = 'production';
   try {
-    const res = await call(accounts.POST, token, 'POST', { name: 'Owner', role: 'member' });
-    assert.equal(res.status, 201);
-    assert.equal(((await res.json()) as { user: { role: string } }).user.role, 'owner');
+    const res = await call(accounts.GET, token);
+    assert.equal(res.status, 403);
+    assert.equal(((await res.json()) as { notTeam?: boolean }).notTeam, true);
+    assert.equal((await call(data.GET, token)).status, 403);
   } finally {
-    delete process.env.OWNER_EMAIL;
+    delete process.env.COACH_CODE;
+    if (saved === undefined) delete process.env.VERCEL_ENV;
+    else process.env.VERCEL_ENV = saved;
   }
-  const other = await login();
-  assert.equal(((await (await call(accounts.POST, other, 'POST', { name: 'x' })).json()) as { user: { role: string } }).user.role, 'member', 'anyone else is a member');
+});
+
+test('an email taken off the team loses the dashboard', { skip }, async () => {
+  const o = await person('owner');
+  const kept = process.env.OWNER_EMAIL;
+  process.env.OWNER_EMAIL = '';
+  try {
+    assert.equal((await call(data.GET, o.token)).status, 403);
+  } finally {
+    process.env.OWNER_EMAIL = kept;
+  }
+});
+
+test('deleting the team’s member account keeps the login and its dashboard', { skip }, async () => {
+  const o = await person('owner');
+  onDashboard.delete(o.token);
+  await call(accounts.POST, o.token, 'POST', { name: 'Rob' });
+  assert.equal((await call(accounts.DELETE, o.token, 'DELETE')).status, 200);
+  onDashboard.add(o.token);
+  const team = (await (await call(accounts.GET, o.token)).json()) as { user: { id: string } };
+  assert.equal(team.user.id, o.id);
 });
 
 test('a member adds scores but can never change one', { skip }, async () => {
@@ -261,7 +319,8 @@ test('coaches: reply to their own members only, never change what members wrote,
 
 test('coaches: the code is needed, and a member can never pick their own coach', { skip }, async () => {
   const token = await login();
-  assert.equal((await call(accounts.POST, token, 'POST', { name: 'x', role: 'coach', ownerCode: 'wrong' })).status, 403);
+  onDashboard.add(token);
+  assert.equal((await call(accounts.POST, token, 'POST', { name: 'x', coachCode: 'wrong' })).status, 403);
   const c = await person('coach');
   const m = await person('member');
   const me = ((await (await call(data.GET, m.token)).json()) as any).users[0];

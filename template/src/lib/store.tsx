@@ -12,6 +12,7 @@ import { ONBOARDING } from './progression';
 import { isLocalPhoto } from './photoSize';
 import { distanceBucket, thinTrack, type LngLat, type Profile, type Snapped } from './routes';
 import { saveId, saveOf, savedRecord } from './saves';
+import type { Side } from './side';
 import { NO_INTEGRATIONS, connect, type Backend, type Integrations, type ProfileInput, type Who } from './backend';
 import { forgetNativeGoogle, nativeSignIn } from './nativeSignIn';
 import { pushToken } from './push';
@@ -90,12 +91,12 @@ const Ctx = createContext<Store | null>(null);
 
 /** Google on the web leaves for Google and comes back on a fresh page: the tap is kept here so the return counts as a sign-in. */
 const REDIRECT_SIGN_IN = 'signin:redirect';
-async function countRedirectSignIn(w: Who) {
+async function countRedirectSignIn(w: Who, side: Side) {
   try {
     const method = await AsyncStorage.getItem(REDIRECT_SIGN_IN);
     if (!method) return;
     await AsyncStorage.removeItem(REDIRECT_SIGN_IN);
-    if (w) track('signed_in', { method });
+    if (w) track('signed_in', { method, side });
   } catch {}
 }
 
@@ -124,7 +125,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         // A phone app's first launch, told to the team's Slack as a download (iOS and Android only); never waits.
         void tellDownloaded();
         setBackend(b);
-        await countRedirectSignIn(await load(b));
+        await countRedirectSignIn(await load(b), b.side);
       })
       .catch((e) => setError(String(e?.message ?? e)))
       .finally(() => setReady(true));
@@ -181,10 +182,10 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         const got = await nativeSignIn(provider, APP.google);
         if (!got) return 'cancelled';
         const w = await b().signInWithIdToken(got.provider, got.token, got.nonce);
-        track('signed_in', { method: provider });
+        track('signed_in', { method: provider, side: b().side });
         const needsProfile = !!w && 'needsProfile' in w;
-        // Apple gives the name on the first sign-in only: the account is made with it now, as a member (OWNER_EMAIL still makes the owner).
-        if (needsProfile && got.name) await b().createProfile({ name: got.name, role: 'member' });
+        // Apple gives the name on the first sign-in only: the member's account is made with it now.
+        if (needsProfile && got.name) await b().createProfile({ name: got.name });
         await refresh();
         return needsProfile && !got.name ? 'needs-profile' : 'signed-in';
       },
@@ -223,7 +224,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       },
       async signIn(email, password) {
         await b().signIn(email, password);
-        track('signed_in', { method: 'email' });
+        track('signed_in', { method: 'email', side: b().side });
         await refresh();
       },
       async finishProfile(p) {

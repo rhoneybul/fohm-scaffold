@@ -81,10 +81,21 @@ same change as the feature, not as a follow-up:
   coach, the app speaks as the product ("Your program", "We built this for
   your trip"), never as a named person or a made-up persona; an AI assistant
   says it's an AI.
-- **Three roles**: `member`, `coach` (signs up with `COACH_CODE`) and `owner`
-  (whoever signs up with `OWNER_EMAIL`, confirmed, or with `OWNER_CODE`).
-  On Vercel, production and previews alike, an unset code opens nothing; only
-  local dev falls back to `change-me` and `coach-me` (`roleCode` in
+- **Two logins**: the app and the dashboard. Signing in to the app
+  (`/sign-in`, Apple, Google) always makes a member; there is no owner code.
+  The dashboard at `/admin` is web only, with its own sign-in
+  (`DashboardSignIn`) and its own session in the browser (`src/lib/side.ts`),
+  and its requests say so (`x-app-side`, `sideOf` in `api/_lib/access.ts`).
+  One Supabase login can have an account on each side (`accounts` is unique
+  on `(auth_user_id, role)`): an email in `OWNER_EMAIL` (comma-separated,
+  confirmed) gets the team's account (`owner`) on its first sign-in there,
+  beside its member account; anyone else is refused, or with `COACH_CODE`
+  becomes a coach. A team login's Account screen links out to the dashboard.
+  Moving between the two is a full page load (`openSide`), never `router.push`.
+- **Three roles**: `member`, `coach` (made on the dashboard with `COACH_CODE`)
+  and `owner` (the team's account on the dashboard).
+  On Vercel, production and previews alike, an unset coach code opens nothing; only
+  local dev falls back to `coach-me` (`roleCode` in
   `api/_lib/access.ts`, `tests/roleCodes.test.ts`). The owner sees everything and assigns each member a coach
   (`accounts.coach_id`); a coach sees only their own members and writes only
   the staff's fields on them (`STAFF_FIELDS` in `api/data.ts`: replies, video

@@ -9,7 +9,8 @@
  */
 export const EVENTS: Record<string, string> = {
   signed_up: 'A new account, its role and how it signed up (method: apple, google or email): the top of every funnel, and which sign-in brings people.',
-  signed_in: 'Someone signed in, and how (method: apple, google or email): which ways in people use.',
+  signed_in: 'Someone signed in, how (method: apple, google or email) and where (side: app or dashboard, two logins): which ways in people use.',
+  dashboard_link_opened: 'A team login tapped Open the dashboard on Your account: how the team gets from the app to the dashboard, its own login.',
   onboarding_step_seen: 'A step of onboarding showed, with its place in the flow: where new members drop off.',
   onboarding_step_answered: 'A step of onboarding answered, with the answer’s ids and enums only (never a date, a number measured or anything typed): who they are and what they want.',
   onboarding_skipped: 'A step of onboarding skipped with Skip, or passed by itself on a device that has nothing for it (with an enum reason): which questions people won’t answer.',

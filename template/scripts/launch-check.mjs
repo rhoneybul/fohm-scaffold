@@ -253,7 +253,7 @@ export async function vercelNames({ token, team, project }) {
 
 export async function checkVercel({ app, env, doppler = Promise.resolve({ names: null }) }) {
   const V = 'Vercel';
-  const names = ['The project', 'SUPABASE_DB_URL', 'SUPABASE_PUBLISHABLE_KEY', 'OWNER_EMAIL or OWNER_CODE', 'Shared ANTHROPIC_API_KEY', 'Shared RESEND_API_KEY', 'Shared SLACK_WEBHOOK_URL'];
+  const names = ['The project', 'SUPABASE_DB_URL', 'SUPABASE_PUBLISHABLE_KEY', 'OWNER_EMAIL', 'Shared ANTHROPIC_API_KEY', 'Shared RESEND_API_KEY', 'Shared SLACK_WEBHOOK_URL'];
   if (!env.VERCEL_TOKEN) return { items: unchecked(V, names, 'no VERCEL_TOKEN', 'vercel.md'), names: null };
   const token = env.VERCEL_TOKEN;
   const team = env.VERCEL_TEAM;
@@ -287,8 +287,8 @@ export async function checkVercel({ app, env, doppler = Promise.resolve({ names:
     item(V, names[0], DONE, { detail: `${name}${project.rootDirectory ? `, root ${project.rootDirectory}` : ''}` }),
     own('SUPABASE_DB_URL', 'Run Set up app with SUPABASE_ACCESS_TOKEN and VERCEL_TOKEN: it sets a database password nobody sees and writes the string into Vercel.'),
     own('SUPABASE_PUBLISHABLE_KEY', 'Run Set up app: it copies Supabase\'s publishable key into Vercel.'),
-    vars.all.has('OWNER_EMAIL') || vars.all.has('OWNER_CODE')
-      ? item(V, names[3], DONE, { detail: vars.all.has('OWNER_EMAIL') ? 'OWNER_EMAIL' : 'OWNER_CODE' })
+    vars.all.has('OWNER_EMAIL')
+      ? item(V, names[3], DONE, { detail: 'the team’s emails for the dashboard' })
       : item(V, names[3], MISSING, { fix: 'Run Set up app with OWNER_EMAIL set (not a secret).', ref: 'owner.md' }),
     shared('ANTHROPIC_API_KEY', 'claude.md'),
     shared('RESEND_API_KEY', 'resend.md'),

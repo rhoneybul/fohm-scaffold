@@ -5,6 +5,7 @@
  * security). Each is off until configured, and a failure never fails the
  * request that caused it: it's logged, and the person still sees it in the app.
  */
+import { adminEmails } from './access.js';
 import { sql } from './db.js';
 import { newEntryEmail, replyEmail, welcomeEmail, type Email } from './emails.js';
 
@@ -57,7 +58,7 @@ export async function newEntry(memberId: string, title: string) {
   const [member] = await db`select name, coach_id from accounts where id = ${memberId}`;
   const owners = member?.coach_id
     ? await db`select id, email from accounts where id = ${member.coach_id}`
-    : await db`select id, email from accounts where role = 'owner'`;
+    : await db`select id, email from accounts where role = 'owner' and lower(email) = any(${adminEmails()})`;
   const who = member?.name ?? 'Someone';
   await Promise.all([
     ...owners.map((o) => sendEmail(o.email, newEntryEmail(who, title, memberId))),

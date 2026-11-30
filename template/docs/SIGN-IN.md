@@ -13,7 +13,7 @@ Etapa's native Apple sign-in is the model; Google is native in the apps too, and
 - **Google in the apps**: `@react-native-google-signin/google-signin` (the original, free API) with `GoogleSignin.configure({ webClientId, iosClientId })`, then `signInWithIdToken({ provider: 'google', token: idToken })`.
   Supabase skips Google's nonce check (`external_google_skip_nonce_check`, which Set up app sets): the iOS SDK puts a nonce in the token that the app can't see.
 - **Google on the web** stays Supabase's redirect (`signInWithGoogle` in `src/lib/backend.ts`).
-- **A first sign-in** with a name (Apple's first time, Google's) makes a member's account at once; the owner is still whoever signs in with `OWNER_EMAIL` (`api/accounts.ts`).
+- **A first sign-in** with a name (Apple's first time, Google's) makes a member's account at once: the app only ever makes members. The dashboard at `/admin` is its own login, with its own session in the browser, for the emails in `OWNER_EMAIL` (`src/lib/side.ts`, `api/_lib/access.ts`); Google there comes back to `/admin`.
   Without a name, the sign-in screen asks for it, as for email.
 - **The server** says which providers are on: `/api/health` reads Supabase's `/auth/v1/settings` (`external.google`, `external.apple`) every five minutes.
 - **Analytics**: `signed_in` (the app) and `signed_up` (the API, from Supabase's provider for the login) carry `method`: `apple`, `google` or `email` (`docs/ANALYTICS.md`).

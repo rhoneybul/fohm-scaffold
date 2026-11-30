@@ -47,10 +47,10 @@ export default function Settings() {
       </Section>
       {hasCoach() ? (
         <Section title="Coaches">
-          <AText>Coaches sign up like anyone else, ticking “I coach here” and entering the coach code (COACH_CODE in Vercel). Then assign members to them from each member’s page; a coach sees only their own members.</AText>
+          <AText>Coaches sign in here, on the dashboard, and enter the coach code (COACH_CODE in Vercel). Then assign members to them from each member’s page; a coach sees only their own members.</AText>
         </Section>
       ) : null}
-      <Section title={`Owners (${owners.length})`} line="Owners sign up with the owner code (OWNER_CODE in Vercel).">
+      <Section title={`The team (${owners.length})`} line="The team: everyone whose email is in OWNER_EMAIL in Vercel, signed in here. In the app, the same login is a member.">
         <ARows>
           {owners.map((o) => (
             <ARow key={o.id} lead={<Avatar name={o.name} photoPath={o.photoPath} size={32} dark />} title={o.name} line={o.email} />

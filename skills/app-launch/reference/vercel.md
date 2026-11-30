@@ -27,7 +27,7 @@ Without the connector: vercel.com → Add New → Project → import the GitHub 
 
 ## What is the person's
 
-- Settings → Environment Variables (Production), each Sensitive: `SUPABASE_DB_URL` (the pooler string, [supabase.md](supabase.md)) and `OWNER_CODE` (a code only they know, never the default `change-me`); `COACH_CODE` too if other coaches will join.
+- Settings → Environment Variables (Production), `SUPABASE_DB_URL` (Sensitive, the pooler string, [supabase.md](supabase.md)), `OWNER_EMAIL` (the team's emails, not a secret) and `COACH_CODE` (Sensitive) if other coaches will join.
   Secrets never go through the chat.
 - The DNS records at the registrar, when it isn't Vercel (they can take an hour to spread).
 

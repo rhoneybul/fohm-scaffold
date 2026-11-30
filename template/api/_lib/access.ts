@@ -2,9 +2,13 @@
  * Who is calling, and what may they do. The app sends the Supabase Auth
  * access token; the server verifies it, finds the account linked to that
  * login, and decides access: members only their own rows, coaches their own
- * members' (accounts.coach_id), the owner everything. The owner is whoever
- * signs up with OWNER_EMAIL, confirmed (or with OWNER_CODE); coach accounts
- * need COACH_CODE.
+ * members' (accounts.coach_id), the owner everything.
+ *
+ * The app and the dashboard are two logins: the app's
+ * requests are a member's, and the dashboard's say so in SIDE_HEADER. One
+ * Supabase login can have an account on each side. On the app side it's
+ * always a member's; on the dashboard's, the team's (role owner) for an email
+ * in OWNER_EMAIL, confirmed, else a coach's (made with COACH_CODE).
  */
 import { bearer, userFromToken, type AuthUser } from './auth.js';
 import { HttpError, sql, toRecord } from './db.js';
@@ -37,38 +41,53 @@ export async function authUserFrom(req: Request): Promise<AuthUser> {
   return userFromToken(bearer(req));
 }
 
-export async function accountForAuthUser(user: AuthUser) {
-  const rows = await sql()`select * from accounts where auth_user_id = ${user.id}`;
-  return rows.length ? toRecord('users', rows[0]) : null;
+/** Sent by the dashboard (src/lib/side.ts) on every request; the app sends none. */
+export const SIDE_HEADER = 'x-app-side';
+export type Side = 'app' | 'dashboard';
+export const sideOf = (req: Request): Side => (req.headers.get(SIDE_HEADER) === 'dashboard' ? 'dashboard' : 'app');
+
+/** The roles each side's account can have: a member's in the app, the team's or a coach's on the dashboard. */
+export const ROLES_ON: Record<Side, readonly Role[]> = { app: ['member'], dashboard: ['owner', 'coach'] };
+
+/** OWNER_EMAIL: the team's emails, comma-separated, who may open the dashboard. Not a secret: it counts only once Supabase has confirmed the email. */
+export const adminEmails = () =>
+  (process.env.OWNER_EMAIL ?? '')
+    .split(',')
+    .map((e) => e.trim().toLowerCase())
+    .filter(Boolean);
+
+/** Whether this login is one of the team's, so may open the dashboard. */
+export const isAdmin = (user: AuthUser) => user.confirmed && adminEmails().includes(user.email);
+
+/** The login's account on this side (null for none yet). The team's account counts only while its email is in OWNER_EMAIL; else a coach's, if it has one. */
+export async function accountFor(user: AuthUser, side: Side) {
+  const roles = ROLES_ON[side].filter((r) => r !== 'owner' || isAdmin(user));
+  const rows = await sql()`select * from accounts where auth_user_id = ${user.id} and role = any(${roles as Role[]}) order by (role = 'owner') desc limit 1`;
+  if (rows.length) return toRecord('users', rows[0]);
+  if (side === 'dashboard' && !isAdmin(user)) {
+    const [team] = await sql()`select 1 from accounts where auth_user_id = ${user.id} and role = 'owner'`;
+    if (team) throw new HttpError(403, 'This dashboard is for the team.');
+  }
+  return null;
 }
 
 export async function actorFrom(req: Request): Promise<Actor> {
   const user = await authUserFrom(req);
-  const rows = await sql()`select id, role, plan, plan_until from accounts where auth_user_id = ${user.id}`;
-  if (!rows.length) throw new HttpError(403, 'Finish setting up your account first');
-  return { id: rows[0].id, role: rows[0].role, pro: planOf(rows[0]) === 'pro', authId: user.id };
+  const account = (await accountFor(user, sideOf(req))) as { id: string; role: Role; plan?: string; planUntil?: string } | null;
+  if (!account) throw new HttpError(403, 'Finish setting up your account first');
+  return { id: account.id, role: account.role, pro: planOf({ plan: account.plan, plan_until: account.planUntil }) === 'pro', authId: user.id };
 }
 
-/** OWNER_EMAIL: the owner's address. Not a secret: an account is made the owner only once Supabase has confirmed it. */
-export const ownerEmail = () => (process.env.OWNER_EMAIL ?? '').trim().toLowerCase();
-
-/** Whoever signs up with OWNER_EMAIL, confirmed, is the owner, whatever they asked for. */
-export const isOwnerEmail = (user: AuthUser) => Boolean(ownerEmail()) && user.confirmed && user.email === ownerEmail();
+export function requireOwner(actor: Actor) {
+  if (!isOwner(actor)) throw new HttpError(403, 'Only the owner can do that');
+}
 
 /**
  * A role's code from the environment. Unset, local dev takes the default;
  * on Vercel (production, and previews, which share its database) there is
- * none, so nobody can claim the role with the code printed in the template
- * (anyone signing up as the owner with 'change-me' would see every account).
+ * none, so nobody can claim the role with the code printed in the template.
  */
 const roleCode = (value: string | undefined, devDefault: string) => (value || (process.env.VERCEL_ENV ? '' : devDefault)).trim().toLowerCase();
-
-/** Set OWNER_CODE in production to let the owner sign up with it (OWNER_EMAIL, confirmed, works without). */
-export const ownerCode = () => roleCode(process.env.OWNER_CODE, 'change-me');
-
-export function requireOwnerCode(code: unknown) {
-  if (typeof code !== 'string' || !ownerCode() || code.trim().toLowerCase() !== ownerCode()) throw new HttpError(403, 'That owner code isn’t right.');
-}
 
 /** Set COACH_CODE in production to let coaches sign up; unset there, nobody can. */
 export const coachCode = () => roleCode(process.env.COACH_CODE, 'coach-me');
