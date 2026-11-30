@@ -5,7 +5,7 @@ import { Landing } from '@/components/landing';
 import { PageLoader } from '@/components/logo-loader';
 import { isCoaching } from '@/lib/brand';
 import { isWeb } from '@/lib/config';
-import { asksAtOpen, mergedRecord } from '@/lib/onboarding';
+import { asksAtOpen, endOf, mergedRecord } from '@/lib/onboarding';
 import { dropWaiting, readWaiting, useDeviceSeen } from '@/lib/onboardingKept';
 import { ONBOARDING } from '@/lib/progression';
 import { useStore } from '@/lib/store';
@@ -26,7 +26,7 @@ export default function Index() {
   if (!ready || deviceSeen === null || (me?.role === 'member' && carry === 'checking')) return <PageLoader />;
   if (who && 'needsProfile' in who) return <Redirect href="/sign-in" />;
   if (!me) return isWeb ? <Landing /> : <Redirect href={deviceSeen || !isCoaching() ? '/sign-in' : '/onboarding'} />;
-  if (carry === 'started') return <Redirect href={(ONBOARDING.end ?? '/home') as any} />;
+  if (carry === 'started') return <Redirect href={endOf(ONBOARDING, me.onboarding?.answers ?? {}) as any} />;
   // An app with programs says whether the member has one (Strawberry Fields: programsOf), so a member on one isn't asked.
   if (isCoaching() && asksAtOpen({ role: me.role, record: me.onboarding, hasProgram: false, deviceSeen })) return <Redirect href="/onboarding" />;
   return <Redirect href="/home" />;
