@@ -13,6 +13,7 @@ Doppler's own syncs stop at five on its free plan, and its projects at ten, whil
   `{"vercel": [{"team": "team_…", "project": "aulo"}], "railway": [{"project": "…", "environment": "…", "service": "…"}], "expo": {"app": "@fohm/aulo", "names": []}, "github": {"repo": "owner/name", "names": []}}`.
 
 **What goes where.** An app gets the shared keys and its own (its own win), the prefix taken off.
+`"shared": ["SLACK_WEBHOOK_URL"]` in its `__SYNC` takes only the shared keys listed, and `"shared": []` none: an app whose service already has its own values (Etapa's and Naz's Railway APIs, with their own Resend keys) lists only what Doppler should own there.
 The servers (Vercel's production variables, a Railway service) get all of them; an iPhone or Android build (Expo) gets only its `EXPO_PUBLIC_` keys and the names in `expo.names`, and GitHub Actions only `github.names`, so a server secret never lands in a build.
 Nothing on a target is ever deleted. A key in `apps` with no prefix, or a prefix with no `__SYNC`, stops the run: a typo never sends a key nowhere, or somewhere else.
 
@@ -37,6 +38,7 @@ Without Doppler, the Vercel team's shared variables are the fallback ([accounts.
 
 - **A token that didn't work skipped the whole step**, so an app (Aulo) shipped with no keys in Doppler, and keys the person then typed there never reached Vercel. The new-app skill treats a skipped or failed `doppler` step as a stop: ask for a personal token with `request_credential` and run it again.
 - **Doppler's free plan has 5 syncs and 10 projects**, one sync per Vercel project and one project per app, and the sixth app's sync failed with `limitError`. So every app now lives in `apps` under its prefix, and our sync replaces Doppler's.
+- **Taking a key out of `shared` while a Doppler sync still read it as a reference** sent the reference's own text (`${shared.prd.NAME}`) to Naz's Railway for a few minutes: remove a Doppler sync before the shared key it references, never after.
 - **A key the Vercel team already gives the app** used to be named empty, unlinked from the team and synced over with nothing, which would have switched the app's AI off. Set up app now leaves such a key on the team and says so.
 
 ## What is the person's
