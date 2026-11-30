@@ -58,7 +58,7 @@ test('a scheme built around the owner’s own colour gets the neutrals that suit
 test('options: the scheme follows the app unless one is named, and an unknown one is an error', () => {
   assert.equal(resolveOptions({ name: 'X' }).options.accent, '#2F6B4F', 'no clue: forest, as before');
   assert.equal(resolveOptions({ name: 'X', idea: 'Freediving breath training' }).options.scheme, 'ocean');
-  assert.equal(resolveOptions({ name: 'X', scheme: 'Plum' }).options.accent, '#7B2D6E');
+  assert.equal(resolveOptions({ name: 'X', scheme: 'Plum' }).options.accent, '#5E1C55');
   assert.equal(resolveOptions({ name: 'X', accent: '3355aa' }).options.scheme, 'custom');
   assert.match(resolveOptions({ name: 'X', scheme: 'neon' }).errors.join(), /scheme must be one of/);
 });

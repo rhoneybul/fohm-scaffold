@@ -17,6 +17,9 @@ Without the agent or the skill, spawn a general reviewer agent with the same bri
 Then run `/charles-unslop` on the same screenshots (the app's `.claude/skills/charles-unslop/`): walk its signs (`references/signs.md`), list each one found with where it is, and fix those within the house style, which wins where the two disagree (its faces, palette and kit stay).
 Don't stop to wait on its direction; run its final audit, and put the signs found and fixed in the PR.
 
+And run `/charles-color-analysis` on them (the app's `.claude/skills/charles-color-analysis/`): `scripts/color.py measure <shot> --route app --scale 2` on each app screen and `--route landing` on the landing, onboarding and paywall, with `scripts/dom_colors.js` for the exact text pairs; open each board (the greyscale and deuteranopia panels).
+Fix what it finds by its tree (one channel a fix, exact values checked with `contrast`), capture again, and put its verdict and the numbers in the PR.
+
 ## The checklist, before every preview
 
 - [ ] No eyebrows or kicker labels over a title, and nothing uppercase or letter-spaced.
@@ -30,7 +33,8 @@ Don't stop to wait on its direction; run its final audit, and put the signs foun
 - [ ] Tokens only: no colour, size, face or weight typed into a screen; only the kit's components.
 - [ ] Photos in every slot ([photos.md](photos.md)): the member's own by the greeting and on Account, the goal as the hero, a thumbnail on every list row, a photo on every hub card, the landing led by a photo, empty states with a photo and a line, credits inside the card.
 - [ ] No emoji, and no shadow but the tab bar's.
-- [ ] Text at 4.5:1 on the canvas and on a card; 44pt targets.
+- [ ] Text at 4.5:1 on the canvas and on a card, and at APCA Lc 75 for body and 60 for secondary (`color.py contrast`); 44pt targets.
+- [ ] Colour measured: in greyscale each screen still shows its lead and its pill; the accent under a tenth of a working screen and only on what to press or what's live; one temperature across the neutrals; nothing said by colour alone.
 - [ ] Unslop's final audit passes: with another app's name swapped in, the screen no longer fits; no stand-in names, hype words or unsourced proof; each screen has one moment only this app could have.
 
 ## Fix and re-verify

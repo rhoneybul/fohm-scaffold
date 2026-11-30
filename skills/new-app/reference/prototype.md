@@ -20,7 +20,7 @@ Take the time it needs: tell the person it's under way in a line, then do the wo
 - What Naz and Etapa already have for any screen here ([borrow.md](borrow.md)), and the earlier prototypes in the account (the artifact tools' `list_artifacts` with type `Design`): the finish expected.
 - Open-licence photos for every slot, each with its credit (the app-design skill's `reference/photos.md`).
 
-Then decide, from the answers and the references, what the owner would otherwise be asked: the kind of app, the navigation (a tab bar and its tabs, or a hub), and the colour scheme: three or four whole palettes suggested from their logo or site, what the app is about and the apps they like (`fohm-scaffold schemes`), shown to the owner on a decision page to pick the one they like most (the app-design skill's `reference/colour.md`); draw the prototype in the one they pick, or in the strongest while they decide.
+Then decide, from the answers and the references, what the owner would otherwise be asked: the kind of app, the navigation (a tab bar and its tabs, or a hub), and the colour scheme: three or four whole palettes suggested from their logo or site, what the app is about and the apps they like (`fohm-scaffold schemes`), each measured with `/charles-color-analysis` before it's shown, shown to the owner on a decision page to pick the one they like most (the app-design skill's `reference/colour.md`); draw the prototype in the one they pick, or in the strongest while they decide, and measure its screens the same way in the fresh review before the owner sees it.
 Each decision goes on the canvas's brief and in the message to the owner, so they can change it.
 
 ## 1a. The logo, with options, before a screen is drawn
