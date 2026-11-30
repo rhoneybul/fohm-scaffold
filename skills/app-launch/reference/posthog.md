@@ -9,6 +9,8 @@ Optional; off until its key is set.
 With Claude's **PostHog** connector:
 
 - Makes an organisation of the app's own (one per app keeps billing and data apart) and its project.
+- The connector can make the organisation but can't then switch into it (Nov 2026: "Switch not applied" on every try), so for the project's flags and dashboards it asks for a PostHog personal API key with `request_credential` (host `us.posthog.com`, or `eu.posthog.com`), and calls the REST API: `POST /api/projects/<id>/feature_flags/` with `{"key", "name", "active", "filters": {"groups": [{"properties": [], "rollout_percentage": 100}]}}`, and `GET /api/projects/<id>/` to check its `api_token` is the key the app uses.
+- A flag whose integration still waits on a secret is made off, and switched on once the secret is on Vercel and deployed.
 - Puts the project's API key (public by design) into Vercel as `POSTHOG_KEY`, and `POSTHOG_HOST` from the project's region (`https://eu.i.posthog.com` for the EU).
 - Makes the app's dashboards (Overview, Onboarding and, with programs, Programs), read from the event catalogue (the template's `docs/ANALYTICS.md`, *Dashboards*), as below.
 - Builds the funnels and insights for each feature as it ships, adding them to `DASHBOARDS` in `scripts/posthogDashboards.ts`.

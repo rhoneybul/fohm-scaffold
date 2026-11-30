@@ -512,15 +512,38 @@ export async function expoIos({ token, app, appId, keyId, teamId }) {
     log(`  ${app.bundleId} registered with Expo`);
   }
   const fullName = `@${app.owner}/${app.slug}`;
-  const creds = await gql(token, `query($f: String!, $i: String!) { app { byFullName(fullName: $f) { iosAppCredentials(filter: { appleAppIdentifierId: $i }) { id appStoreConnectApiKeyForSubmissions { id } } } } }`, { f: fullName, i: identifier });
+  const creds = await gql(token, `query($f: String!, $i: String!) { app { byFullName(fullName: $f) { iosAppCredentials(filter: { appleAppIdentifierId: $i }) { id appStoreConnectApiKeyForSubmissions { id } pushKey { id } } } } }`, { f: fullName, i: identifier });
   const existing = creds.app.byFullName.iosAppCredentials[0];
   if (!existing) {
-    await gql(token, `mutation($c: IosAppCredentialsInput!, $a: ID!, $i: ID!) { iosAppCredentials { createIosAppCredentials(iosAppCredentialsInput: $c, appId: $a, appleAppIdentifierId: $i) { id } } }`, { c: { appleTeamId: key.appleTeam?.id, appStoreConnectApiKeyForSubmissionsId: key.id, appStoreConnectApiKeyForBuildsId: key.id }, a: appId, i: identifier });
+    const made = await gql(token, `mutation($c: IosAppCredentialsInput!, $a: ID!, $i: ID!) { iosAppCredentials { createIosAppCredentials(iosAppCredentialsInput: $c, appId: $a, appleAppIdentifierId: $i) { id } } }`, { c: { appleTeamId: key.appleTeam?.id, appStoreConnectApiKeyForSubmissionsId: key.id, appStoreConnectApiKeyForBuildsId: key.id }, a: appId, i: identifier });
     log(`  App Store Connect key ${key.keyIdentifier} assigned for builds and submissions`);
-  } else if (existing.appStoreConnectApiKeyForSubmissions?.id !== key.id) {
+    await expoPushKey({ token, owner: app.owner, credentialsId: made.iosAppCredentials.createIosAppCredentials.id, teamId: key.appleTeam?.appleTeamIdentifier });
+    return;
+  }
+  if (!existing.pushKey) await expoPushKey({ token, owner: app.owner, credentialsId: existing.id, teamId: key.appleTeam?.appleTeamIdentifier });
+  if (existing.appStoreConnectApiKeyForSubmissions?.id !== key.id) {
     await gql(token, `mutation($c: ID!, $k: ID!) { iosAppCredentials { setAppStoreConnectApiKeyForSubmissions(id: $c, ascApiKeyId: $k) { id } } }`, { c: existing.id, k: key.id });
     log(`  App Store Connect key ${key.keyIdentifier} assigned for submissions`);
   } else log(`  App Store Connect key ${key.keyIdentifier} already assigned`);
+}
+
+/**
+ * Apple's push key for the iPhone app. One key serves every app on an Apple
+ * team, and a build run by a workflow never makes one (EAS asks only when
+ * someone's at the terminal), so the account's key for the same team is
+ * assigned. Without one on the account, it says how to add it once.
+ */
+export async function expoPushKey({ token, owner, credentialsId, teamId }) {
+  const data = await gql(token, `query($n: String!) { account { byName(accountName: $n) { applePushKeysPaginated(first: 50) { edges { node { id keyIdentifier appleTeam { appleTeamIdentifier } } } } } } }`, { n: owner });
+  const keys = data.account.byName.applePushKeysPaginated.edges.map((e) => e.node);
+  const pushKey = keys.find((k) => !teamId || k.appleTeam?.appleTeamIdentifier === teamId);
+  if (!pushKey) {
+    log(`  push key: none on the ${owner} account for this Apple team yet: run \`npx eas-cli credentials -p ios\` once and add one (Push Notifications: Manage your Apple Push Notifications Key), then Set up app assigns it to every app`);
+    return null;
+  }
+  await gql(token, `mutation($c: ID!, $k: ID!) { iosAppCredentials { setPushKey(id: $c, pushKeyId: $k) { id } } }`, { c: credentialsId, k: pushKey.id });
+  log(`  push key ${pushKey.keyIdentifier} assigned (the account's, for this Apple team)`);
+  return pushKey.keyIdentifier;
 }
 
 /** Points the app's Android credentials at the shared FCM V1 key and the Play submission key. */

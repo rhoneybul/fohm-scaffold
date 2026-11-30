@@ -59,5 +59,7 @@ Google has no public API for the consent screen or for OAuth clients, so this is
 
 - `curl -s https://<domain>/api/health | jq .integrations.google` is `true`.
 - Supabase's auth config (management API `GET /v1/projects/<ref>/config/auth`) shows `external_google_enabled: true` with the client IDs.
+- `external_google_client_id` holds both IDs, comma-separated, **the web client's first** (its secret is the one Supabase holds), and `external_google_skip_nonce_check` is true for the iPhone's SDK.
+  Never set them with `external_google_additional_client_ids`: a PATCH of it replaced the web ID with the iOS one (Aulo, Nov 2026), which breaks the web's sign-in until it's put back. Set up app writes the comma list itself.
 - The web sign-in page shows Continue with Google, and a sign-in round-trips back to the app signed in.
 - In a TestFlight build, the sign-in screen shows Sign in with Apple, then Continue with Google; each signs in (a first time makes the account with the name given).

@@ -122,6 +122,37 @@ test('App Store Connect tokens are ES256, for appstoreconnect-v1, signed by the 
   assert.ok(verify('sha256', Buffer.from(`${h}.${p}`), { key: publicKey, dsaEncoding: 'ieee-p1363' }, Buffer.from(sig, 'base64url')));
 });
 
+// ── Expo: the push key ──
+
+/** Expo's GraphQL, faked by what each query or mutation asks for. */
+function fakeExpo(answers: { pushKeys: { id: string; keyIdentifier: string; team: string }[] }) {
+  const calls: { query: string; variables: Record<string, unknown> }[] = [];
+  globalThis.fetch = (async (_url: string, init: RequestInit = {}) => {
+    const { query, variables } = JSON.parse(String(init.body));
+    calls.push({ query, variables });
+    const data = query.includes('applePushKeysPaginated')
+      ? { account: { byName: { applePushKeysPaginated: { edges: answers.pushKeys.map((k) => ({ node: { id: k.id, keyIdentifier: k.keyIdentifier, appleTeam: { appleTeamIdentifier: k.team } } })) } } } }
+      : { iosAppCredentials: { setPushKey: { id: variables.c } } };
+    return new Response(JSON.stringify({ data }), { status: 200 });
+  }) as typeof fetch;
+  return calls;
+}
+
+test('expo: the account’s push key for the same Apple team is assigned to the app', async () => {
+  const calls = fakeExpo({ pushKeys: [{ id: 'k-other', keyIdentifier: 'OTHER', team: 'TEAM2' }, { id: 'k1', keyIdentifier: 'KEY1', team: 'TEAM1' }] });
+  const out = await printed(async () => assert.equal(await setup.expoPushKey({ token: 't', owner: 'acme', credentialsId: 'cred1', teamId: 'TEAM1' }), 'KEY1'));
+  const set = calls.find((c) => c.query.includes('setPushKey'))!;
+  assert.deepEqual(set.variables, { c: 'cred1', k: 'k1' });
+  assert.match(out, /push key KEY1 assigned/);
+});
+
+test('expo: with no push key on the account for the team, it says how to add one and assigns nothing', async () => {
+  const calls = fakeExpo({ pushKeys: [{ id: 'k-other', keyIdentifier: 'OTHER', team: 'TEAM2' }] });
+  const out = await printed(async () => assert.equal(await setup.expoPushKey({ token: 't', owner: 'acme', credentialsId: 'cred1', teamId: 'TEAM1' }), null));
+  assert.ok(!calls.some((c) => c.query.includes('setPushKey')));
+  assert.match(out, /eas-cli credentials/);
+});
+
 // ── Doppler ──────────────────────────────────────────────────────────────────
 
 const VALUE = 'sk-ant-FAKE_VALUE_4b1d';

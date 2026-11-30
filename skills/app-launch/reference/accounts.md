@@ -48,6 +48,10 @@ An app whose API runs on Railway (Naz, Etapa) keeps the same split: Doppler's Ra
 The environment's network secrets (the Supabase, Vercel, Expo and Doppler tokens) belong to the environment the session started in, and a new one starts without them: one app's session made a personal environment to reach a data source, then couldn't reach Doppler, Expo or Vercel again (Nov 2026).
 Add the host to the current environment with `update_environment` instead; where it can't hold the token a step needs, the repository's Actions secrets and a workflow run (Set up app, Publish) do the same job.
 
+**The tokens live on the person's Default environment** (Nov 2026): Doppler, Expo, Vercel, Supabase, the PostHog personal API key and the rest are its network secrets, and `request_credential` saves a new one on whichever environment the session runs in.
+So app-building sessions, and the scheduled tasks that start them (*Port to the template*), run in **Default**; start a session elsewhere and none of the tokens are there.
+`get_environment` names the session's environment and lists its network secrets by name; if a token the launch needs isn't listed, the session is in the wrong environment.
+
 The same script runs in a Claude cloud session whose environment holds the tokens as network secrets (the agent asks for each with `request_credential`: `api.supabase.com`, `api.vercel.com`, `api.expo.dev`, `api.doppler.com`), so nothing waits on GitHub secrets.
 Node's fetch then needs the proxy: `NODE_USE_ENV_PROXY=1 NODE_EXTRA_CA_CERTS=/root/.ccr/ca-bundle.crt`, each token variable set to the placeholder `proxy-injected`, `APP_FOLDER`, `VERCEL_TEAM`, `VERCEL_PROJECT` and `OWNER_EMAIL` set, then `node scripts/setup-app.mjs` in the app's folder.
 Keys already on the Expo account are reused by their client email (`EXPO_FCM_KEY_EMAIL`, `EXPO_PLAY_KEY_EMAIL`), so no key file passes through the session.
