@@ -11,7 +11,7 @@ The app-launch skill takes each in turn.
 **Why.** Demo mode keeps everything on the device, so the app can be seen before anything is set up.
 
 - `npm install`, then `npm run web` (the browser; on the landing page, Get started).
-- Create an account; then another, ticking "I run ..." with the code `change-me`, to see the dashboard.
+- Create an account; then open `/admin` and sign in there with any email to see the dashboard (its own login).
 - `npm start`, then scan the QR code with Expo Go to try it on a phone.
 - **App or game**: `kind` in `src/lib/brand.ts` switches the example game on Home (`'game'`) or off (`'app'`), any time. The game, Catch the dot, is there to replace: its rules in `src/lib/game.ts`, its screen in `src/app/game.tsx`. Keep saving each finished round with `saveScore`: scores are add-only on the server and show in Activity.
 

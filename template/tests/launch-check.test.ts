@@ -126,7 +126,7 @@ test('an app with every account set up: every required item done, and the check 
   assert.deepEqual(missing.map((i: Item) => i.name), ['Shared RESEND_API_KEY'], 'only the shared key on the team but not linked');
   assert.equal(missing[0].required, false);
   assert.equal(result.ok, true);
-  for (const name of ['The ruleset on main', 'Merge buttons: rebase only', 'The project', 'Site URL', 'Redirect URLs', 'Sign in with Apple', 'Continue with Google', 'SUPABASE_DB_URL', 'OWNER_EMAIL or OWNER_CODE', 'The database', 'iOS distribution certificate', 'iOS provisioning profile', 'App Store Connect key for submissions', 'EXPO_ASC_KEY_ID', 'eas.json ascAppId', 'store.config.json filled in', 'Screenshots: iPhone 6.9-inch', 'Screenshots of the app', 'APP.google client IDs', 'The iOS URL scheme'])
+  for (const name of ['The ruleset on main', 'Merge buttons: rebase only', 'The project', 'Site URL', 'Redirect URLs', 'Sign in with Apple', 'Continue with Google', 'SUPABASE_DB_URL', 'OWNER_EMAIL', 'The database', 'iOS distribution certificate', 'iOS provisioning profile', 'App Store Connect key for submissions', 'EXPO_ASC_KEY_ID', 'eas.json ascAppId', 'store.config.json filled in', 'Screenshots: iPhone 6.9-inch', 'Screenshots of the app', 'APP.google client IDs', 'The iOS URL scheme'])
     assert.equal(byName(result.items, name).status, check.DONE, name);
   assert.equal(byName(result.items, 'Continue with Google').detail, 'on, 2 client IDs; secret present');
   assert.equal(byName(result.items, 'Errors (Sentry)').status, check.DONE, 'on in /api/health');
@@ -185,7 +185,7 @@ test('missing items say what is missing and how to fix it', async () => {
   assert.match(google.detail, /lacks the iOS client ID$/);
   assert.match(google.fix, /never in the chat/);
   assert.equal(byName(items, 'SUPABASE_DB_URL').status, check.MISSING, 'a preview-only variable isn\'t production\'s');
-  assert.equal(byName(items, 'OWNER_EMAIL or OWNER_CODE').status, check.MISSING);
+  assert.equal(byName(items, 'OWNER_EMAIL').status, check.MISSING);
   assert.equal(byName(items, 'The database').status, check.MISSING);
   assert.equal(byName(items, 'Sign-in (Supabase Auth)').status, check.MISSING);
 });

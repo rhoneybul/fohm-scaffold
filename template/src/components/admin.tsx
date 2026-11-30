@@ -121,7 +121,7 @@ export function Badge({ label, tone = 'neutral' }: { label: string; tone?: 'neut
 }
 
 /** A dashboard button: a pill, the action colour for the one thing to do, an outline for the rest, red outline to delete. */
-export function AButton({ label, onPress, kind = 'primary', busy }: { label: string; onPress: () => void; kind?: 'primary' | 'secondary' | 'danger'; busy?: boolean }) {
+export function AButton({ label, onPress, kind = 'primary', busy, mark }: { label: string; onPress: () => void; kind?: 'primary' | 'secondary' | 'danger'; busy?: boolean; mark?: React.ReactNode }) {
   const primary = kind === 'primary';
   const color = primary ? A.onPrimary : kind === 'danger' ? A.danger : A.text;
   return (
@@ -130,10 +130,11 @@ export function AButton({ label, onPress, kind = 'primary', busy }: { label: str
       accessibilityRole="button"
       accessibilityState={{ busy: !!busy }}
       style={({ hovered, pressed }: any) => [
-        { minHeight: 44, paddingHorizontal: S.xl, borderRadius: R.pill, alignItems: 'center', justifyContent: 'center' },
+        { minHeight: 44, paddingHorizontal: S.xl, borderRadius: R.pill, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: S.sm },
         primary ? { backgroundColor: A.primary } : { borderWidth: 1, borderColor: kind === 'danger' ? A.danger : A.border },
         (hovered || pressed || busy) && { opacity: 0.85 },
       ]}>
+      {mark && !busy ? mark : null}
       <Text style={{ fontFamily: F.display, fontSize: 15, color }}>{busy ? 'Working…' : label}</Text>
     </Pressable>
   );

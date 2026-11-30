@@ -19,7 +19,7 @@ So each key goes on the highest level that can hold it.
   - App Store Connect: the bundle id registered with Apple, and once the owner has made the app on App Store Connect, its Apple ID written into `eas.json`, signed with the key the Expo account holds (`api.appstoreconnect.apple.com` allowed in the Claude environment; no key stored there);
   - Expo: the project made if missing, the bundle id registered and the account's App Store Connect key assigned to the iPhone app for builds and submissions, so a build with nobody signed in makes its own certificate and profile;
   - Expo: the project linked, and the shared FCM V1 and Play submission keys on its Android credentials (`EXPO_TOKEN`).
-- The owner is whoever signs up with `OWNER_EMAIL` (a variable, not a secret: the account is made the owner only once Supabase confirms the address), so there is no owner code to make or hand over.
+- The team is whoever signs in to the dashboard at `/admin` with an email in `OWNER_EMAIL` (comma-separated, a variable, not a secret: it counts only once Supabase confirms the address), so there is no owner code to make or hand over.
 - Writes on the app's checklist only what is new for this app (the per-app list below), and says which keys it inherited.
 
 ### Where each key lives

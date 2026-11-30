@@ -6,6 +6,7 @@ import { Platform } from 'react-native';
 
 import { apiBase, isWeb } from './config';
 import { mediaBody, type PickedMedia } from './media';
+import { pageSide, sessionKey, sideHeaders, type Side } from './side';
 import type { HeldLink } from './tappLink';
 import type { LngLat, Profile, Snapped } from './routes';
 import { EMPTY_DB, newId, type AiChat, type DB, type Role, type User } from './types';
@@ -22,10 +23,11 @@ export type Table = keyof DB;
 export type Mode = 'api' | 'local';
 export interface ProfileInput {
   name: string;
-  role: Role;
-  ownerCode?: string;
+  /** On the dashboard only, where a coach's account is made (COACH_CODE). */
+  coachCode?: string;
 }
-export type Who = { user: User } | { needsProfile: true; email: string } | null;
+/** admin: the login is one of the team's, so the app links to the dashboard. notTeam: the dashboard refused a login that isn't. */
+export type Who = { user: User; admin?: boolean } | { needsProfile: true; email: string } | { notTeam: true } | null;
 
 /** Which integrations the server has switched on, with their public settings (from /api/health). */
 export interface Integrations {
@@ -52,10 +54,13 @@ export const MEDIA_BUCKET = 'member-media';
 
 export interface Backend {
   mode: Mode;
+  /** The app's login or the dashboard's (src/lib/side.ts). */
+  side: Side;
   integrations: Integrations;
   load(): Promise<DB>;
   whoAmI(): Promise<Who>;
-  signUp(email: string, password: string, p: ProfileInput): Promise<{ user: User } | { confirmEmail: true }>;
+  /** On the dashboard a new login makes no profile here: whether it's the team's decides (GET /api/accounts). */
+  signUp(email: string, password: string, p: ProfileInput): Promise<{ user: User } | { confirmEmail: true } | { signedUp: true }>;
   signIn(email: string, password: string): Promise<Who>;
   createProfile(p: ProfileInput): Promise<User>;
   signOut(): Promise<void>;
@@ -99,13 +104,13 @@ const CLIENT: Record<string, string> = { 'x-app-platform': Platform.OS, ...(Cons
 // ---------------------------------------------------------------------------
 // API backend (Supabase Auth + /api)
 // ---------------------------------------------------------------------------
-function apiBackend(auth: SupabaseClient, integrations: Integrations): Backend {
+function apiBackend(auth: SupabaseClient, integrations: Integrations, side: Side): Backend {
   async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
     const { data } = await auth.auth.getSession();
     const token = data.session?.access_token;
     const res = await fetch(apiBase() + path, {
       ...init,
-      headers: { 'content-type': 'application/json', ...CLIENT, ...(token ? { authorization: `Bearer ${token}` } : {}), ...(init.headers ?? {}) },
+      headers: { 'content-type': 'application/json', ...CLIENT, ...sideHeaders(side), ...(token ? { authorization: `Bearer ${token}` } : {}), ...(init.headers ?? {}) },
     });
     const body = await res.json().catch(() => ({}));
     if (!res.ok) throw Object.assign(new Error(body.error ?? `Request failed (${res.status})`), { status: res.status, body });
@@ -116,11 +121,16 @@ function apiBackend(auth: SupabaseClient, integrations: Integrations): Backend {
     const { data } = await auth.auth.getSession();
     if (!data.session) return null;
     try {
-      return { user: (await request<{ user: User }>('/api/accounts')).user };
+      const { user, admin } = await request<{ user: User; admin?: boolean }>('/api/accounts');
+      return { user, admin };
     } catch (e: any) {
       if (e.status === 404 && e.body?.needsProfile) return { needsProfile: true, email: e.body.email };
+      if (e.status === 403 && (e.body?.notTeam || side === 'dashboard')) {
+        await auth.auth.signOut({ scope: 'local' });
+        return { notTeam: true };
+      }
       if (e.status === 401) {
-        await auth.auth.signOut();
+        await auth.auth.signOut({ scope: 'local' });
         return null;
       }
       throw e;
@@ -130,6 +140,7 @@ function apiBackend(auth: SupabaseClient, integrations: Integrations): Backend {
 
   return {
     mode: 'api',
+    side,
     integrations,
     billing: async (action, returnUrl) => (await request<{ url: string }>('/api/billing', { method: 'POST', body: JSON.stringify({ action, returnUrl }) })).url,
     setPlan: async (memberId, plan) => void (await request('/api/accounts', { method: 'POST', body: JSON.stringify({ action: 'plan', memberId, plan }) })),
@@ -157,7 +168,7 @@ function apiBackend(auth: SupabaseClient, integrations: Integrations): Backend {
     invite: () => request<{ link: string | null; joined: number }>('/api/accounts', { method: 'POST', body: JSON.stringify({ action: 'invite' }) }),
     claim: (link) => request<{ outcome: string }>('/api/accounts', { method: 'POST', body: JSON.stringify({ action: 'claim', ...link }) }),
     async signInWithGoogle() {
-      const { error } = await auth.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: window.location.origin } });
+      const { error } = await auth.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: side === 'dashboard' ? `${window.location.origin}/admin` : window.location.origin } });
       if (error) throw error;
     },
     async signInWithIdToken(provider, token, nonce) {
@@ -168,9 +179,10 @@ function apiBackend(auth: SupabaseClient, integrations: Integrations): Backend {
     load: () => request<DB>('/api/data').then((db) => ({ ...EMPTY_DB, ...db })),
     whoAmI,
     async signUp(email, password, p) {
-      const { data, error } = await auth.auth.signUp({ email, password, options: { emailRedirectTo: isWeb ? window.location.origin : apiBase() || undefined } });
+      const { data, error } = await auth.auth.signUp({ email, password, options: { emailRedirectTo: isWeb ? `${window.location.origin}${side === 'dashboard' ? '/admin' : ''}` : apiBase() || undefined } });
       if (error) throw error;
       if (!data.session) return { confirmEmail: true };
+      if (side === 'dashboard') return { signedUp: true };
       return { user: await createProfile(p) };
     },
     async signIn(email, password) {
@@ -179,12 +191,13 @@ function apiBackend(auth: SupabaseClient, integrations: Integrations): Backend {
       return whoAmI();
     },
     createProfile,
-    signOut: async () => void (await auth.auth.signOut()),
+    // Local only: the app and the dashboard are the same Supabase user, and a global sign-out would end the other side's session too.
+    signOut: async () => void (await auth.auth.signOut({ scope: 'local' })),
     upsertMany: async (table, records) => void (await request('/api/data', { method: 'POST', body: JSON.stringify({ collection: table, records }) })),
     remove: async (table, id) => void (await request(`/api/data?collection=${table}&id=${encodeURIComponent(id)}`, { method: 'DELETE' })),
     async deleteAccount() {
       await request('/api/accounts', { method: 'DELETE' });
-      await auth.auth.signOut();
+      await auth.auth.signOut({ scope: 'local' });
     },
   };
 }
@@ -193,18 +206,22 @@ function apiBackend(auth: SupabaseClient, integrations: Integrations): Backend {
 // Demo mode: everything on the device
 // ---------------------------------------------------------------------------
 const KEY = 'starter:db';
-const ME = 'starter:me';
+/** Who is signed in on this device in demo mode: each side its own. */
+const meKey = (side: Side) => (side === 'dashboard' ? 'starter:me:dashboard' : 'starter:me');
 
-function localBackend(): Backend {
+function localBackend(side: Side): Backend {
   const read = async (): Promise<DB> => ({ ...EMPTY_DB, ...JSON.parse((await AsyncStorage.getItem(KEY)) ?? '{}') });
   const write = (db: DB) => AsyncStorage.setItem(KEY, JSON.stringify(db));
+  const ME = meKey(side);
   const meId = () => AsyncStorage.getItem(ME);
   async function signInAs(email: string, p?: ProfileInput): Promise<{ user: User }> {
     const db = await read();
-    let user = db.users.find((u) => u.email === email.toLowerCase());
+    // Demo mode's dashboard lets anyone in as the team; the app makes members.
+    const role: Role = side === 'dashboard' ? 'owner' : 'member';
+    let user = db.users.find((u) => u.email === email.toLowerCase() && u.role === role);
     if (!user) {
-      if (!p) throw new Error('No account with that email on this device. Create one.');
-      user = { id: newId('usr'), role: p.role, name: p.name, email: email.toLowerCase(), createdAt: new Date().toISOString() };
+      if (!p && side === 'app') throw new Error('No account with that email on this device. Create one.');
+      user = { id: newId('usr'), role, name: p?.name || 'The team', email: email.toLowerCase(), createdAt: new Date().toISOString() };
       db.users.push(user);
       await write(db);
     }
@@ -216,6 +233,7 @@ function localBackend(): Backend {
   };
   return {
     mode: 'local',
+    side,
     integrations: NO_INTEGRATIONS,
     billing: off,
     ask: off,
@@ -250,7 +268,8 @@ function localBackend(): Backend {
     load: read,
     async whoAmI() {
       const id = await meId();
-      const user = id ? (await read()).users.find((u) => u.id === id) : undefined;
+      // Only this side's account: a demo member is never the team, nor the other way round.
+      const user = id ? (await read()).users.find((u) => u.id === id && (u.role === 'member') === (side === 'app')) : undefined;
       return user ? { user } : null;
     },
     signUp: (email, _password, p) => signInAs(email, p),
@@ -285,17 +304,18 @@ function localBackend(): Backend {
 }
 
 /** Picks the backend from what /api/health reports: a database and login settings mean the real one. */
-export async function connect(): Promise<Backend> {
+export async function connect(side: Side = pageSide()): Promise<Backend> {
   try {
     const health = (await fetch(`${apiBase()}/api/health`).then((r) => r.json())) as { db: string; auth: { url: string; key: string } | null; integrations?: Integrations };
     if (health.db === 'ok' && health.auth)
       return apiBackend(
-        // In the apps the session is kept in AsyncStorage; on the web, in the browser's storage.
-        createClient(health.auth.url, health.auth.key, { auth: { persistSession: true, detectSessionInUrl: isWeb, storage: isWeb ? undefined : AsyncStorage } }),
+        // In the apps the session is kept in AsyncStorage; on the web, in the browser's storage, the dashboard's under its own key.
+        createClient(health.auth.url, health.auth.key, { auth: { persistSession: true, detectSessionInUrl: isWeb, storage: isWeb ? undefined : AsyncStorage, storageKey: sessionKey(side) } }),
         { ...NO_INTEGRATIONS, ...health.integrations },
+        side,
       );
   } catch {
     // No backend reachable (plain `expo start`, or no apiUrl in the apps): demo mode.
   }
-  return localBackend();
+  return localBackend(side);
 }

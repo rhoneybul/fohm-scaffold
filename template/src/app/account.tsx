@@ -11,11 +11,13 @@ import { pickProfilePhoto } from '@/lib/photo';
 import { C, R, S } from '@/lib/theme';
 import { confirmAsync } from '@/lib/confirm';
 import { track } from '@/lib/analytics';
+import { openSide } from '@/lib/openSide';
 import { useStore } from '@/lib/store';
 
 /** Your account: the photo on your avatar, sign out, the legal pages and credits, or delete the account and its login for good. */
 export default function Account() {
-  const { ready, me, signOut, deleteAccount } = useStore();
+  const { ready, me, who, signOut, deleteAccount } = useStore();
+  const admin = !!who && 'user' in who && who.admin;
   const [error, setError] = useState<string | null>(null);
   // A direct visit waits for the session to load before deciding the person is signed out.
   if (!ready) return <PageLoader />;
@@ -28,6 +30,14 @@ export default function Account() {
       {me.role === 'member' && isCoaching() ? (
         <Rows>
           <Row icon="compass" title="Walk me through again" line="The first questions again, from where you left them" onPress={() => router.push('/onboarding?step=hello')} />
+        </Rows>
+      ) : null}
+      {admin ? (
+        <Rows>
+          <Row icon="external-link" title="Open the dashboard" line="The team’s own login, on the web" onPress={() => {
+              track('dashboard_link_opened');
+              openSide('dashboard');
+            }} />
         </Rows>
       ) : null}
       <Rows>

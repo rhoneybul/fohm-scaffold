@@ -22,7 +22,7 @@ Takes: an hour of the person's clicks once the Apple account is verified; each b
 
 ### Supabase for a real build
 
-- `SUPABASE_DB_URL` (the Session pooler string, with the password the person resets: [supabase.md](supabase.md)) and `OWNER_CODE` are in Vercel, so the API the app calls works.
+- `SUPABASE_DB_URL` (the Session pooler string, with the password the person resets: [supabase.md](supabase.md)) and `OWNER_EMAIL` are in Vercel, so the API the app calls works.
 - Authentication → URL Configuration: the web URL **and the app's scheme** in Redirect URLs (`https://<domain>/**` and `<scheme>://**`, the scheme from `app.json`), so sign-in links open the app.
 
 ### Sign-in
@@ -54,7 +54,7 @@ Takes: an hour of the person's clicks once the Apple account is verified; each b
 | -- | -- |
 | The App Store Connect `.p8` | The Expo account, shared by every app |
 | The Expo token | The Claude environment (`api.expo.dev`), once |
-| `SUPABASE_DB_URL`, `OWNER_CODE` | Vercel (Sensitive) |
+| `SUPABASE_DB_URL` (Sensitive), `OWNER_EMAIL` | Vercel |
 | The Google client secret | Supabase |
 | The Apple key | Supabase |
 

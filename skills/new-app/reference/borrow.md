@@ -105,3 +105,6 @@ Each is its own PR into the template, generalised, with its test.
 6. API version adaptation: etapa `server/src/lib/versionAdapt.js`.
 7. In-app purchases through RevenueCat: naz `docs/payments.md`, `scripts/revenuecat.mjs`.
 8. The pre-commit hook and the conflict-marker test: etapa `scripts/install-hooks.sh`, `tests/mergeMarkers.test.js`.
+9. Two apps' accounts linked, with one app's sessions shown read-only on the other's week: a signed one-time link code, API-to-API routes behind a shared secret (404 until set), a per-account flag, the `partner_links` table; naz `server/partner.js`, `app/src/data/partnerOverlay.js`, `docs/cross-app.md`; etapa `server/src/lib/partnerLinkCode.js`, `server/src/routes/partner.js`, `src/hooks/usePartnerSessions.js`. Needs a person: which apps pair, and where the other app's sessions show in the template.
+10. When the template has campaigns: a "joined in the last N days / more than N days ago" filter in the audience picker that uses the server's own rule, with a test holding the two together (etapa `admin-dashboard/src/lib/audience-rules.ts` `joinedMatches`).
+11. When the template sends feedback to an issue tracker: the tracker is best-effort, the report saved and answered whatever it does (etapa `server/src/routes/feedback.js` `createLinearIssueOrNothing`).
