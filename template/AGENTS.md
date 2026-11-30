@@ -47,8 +47,10 @@ your app is and who it is for.
    `/charles-unreasonable-craft` (`.claude/skills/charles-unreasonable-craft/`:
    breadth first past the obvious mark, rendered side by side at 29 px to
    1024, one fresh critic's round, the owner picking on a decision page), and
-   a landing page's hero with `/charles-hero-mockups`
-   (`.claude/skills/charles-hero-mockups/`, when an OpenAI key is to hand).
+   the landing page is drawn as a web page, never a generated image, held to
+   it too (three compositions weighed, the obvious one passed, a poster-like
+   cover from the strongest photo), then unslop, colour analysis and
+   `/charles-polish`'s details.
    Every change that touches colour (a token, the scheme, a
    screen's colours, a new screen) is measured with `/charles-color-analysis`
    too (`.claude/skills/charles-color-analysis/`), from choosing the scheme
