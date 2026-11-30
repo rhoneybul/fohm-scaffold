@@ -14,6 +14,9 @@ Spawn the `impeccable-finish-reviewer` agent (or run `/impeccable`'s finish revi
 Ask where the screens differ from the prototype, the references, the house style and the contract, and what fails the checklist.
 Without the agent or the skill, spawn a general reviewer agent with the same brief, and say so.
 
+Then run `/charles-unslop` on the same screenshots (the app's `.claude/skills/charles-unslop/`): walk its signs (`references/signs.md`), list each one found with where it is, and fix those within the house style, which wins where the two disagree (its faces, palette and kit stay).
+Don't stop to wait on its direction; run its final audit, and put the signs found and fixed in the PR.
+
 ## The checklist, before every preview
 
 - [ ] No eyebrows or kicker labels over a title, and nothing uppercase or letter-spaced.
@@ -28,6 +31,7 @@ Without the agent or the skill, spawn a general reviewer agent with the same bri
 - [ ] Photos in every slot ([photos.md](photos.md)): the member's own by the greeting and on Account, the goal as the hero, a thumbnail on every list row, a photo on every hub card, the landing led by a photo, empty states with a photo and a line, credits inside the card.
 - [ ] No emoji, and no shadow but the tab bar's.
 - [ ] Text at 4.5:1 on the canvas and on a card; 44pt targets.
+- [ ] Unslop's final audit passes: with another app's name swapped in, the screen no longer fits; no stand-in names, hype words or unsourced proof; each screen has one moment only this app could have.
 
 ## Fix and re-verify
 
