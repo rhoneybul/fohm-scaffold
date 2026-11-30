@@ -291,3 +291,27 @@ test('Sentry and PostHog are on from day one: missing when off, the rest optiona
   assert.equal(stripe.status, launchScript.OFF);
   assert.equal(stripe.required, false);
 });
+
+test("the apps' backend: done where app.json's apiUrl serves the API, missing where it doesn't", async () => {
+  const name = "The apps' backend (app.json apiUrl)";
+  fake(allGood());
+  assert.equal(byName((await check.launchCheck({ appDir: appDir(), env: TOKENS, now: NOW })).items, name).status, 'done');
+
+  // The site checked by SITE_URL is fine, but the apps point at an address with no backend: demo mode on every phone.
+  fake(allGood());
+  const result = await check.launchCheck({ appDir: appDir(), env: { ...TOKENS, SITE_URL: 'https://trail-1.vercel.app' }, now: NOW });
+  fake(allGood().filter(([k]) => !k.includes('trail.app/api/health')));
+  const elsewhere = await check.launchCheck({ appDir: appDir(), env: { ...TOKENS, SITE_URL: 'https://trail.app' }, now: NOW });
+  assert.equal(byName(result.items, name).status, 'done', 'apiUrl is read from app.json, not SITE_URL');
+  assert.equal(byName(elsewhere.items, name).status, 'missing');
+  assert.match(byName(elsewhere.items, name).detail, /can't open/);
+  assert.equal(elsewhere.ok, false);
+
+  // An address with no DNS record is a finding, not "couldn't check".
+  const noHost = check.checkAppsBackend({ app: { appsApi: 'https://nobody.example' }, live: await (async () => {
+    globalThis.fetch = (async () => { throw Object.assign(new TypeError('fetch failed'), { cause: { code: 'ENOTFOUND' } }); }) as typeof fetch;
+    return check.liveHealth('https://nobody.example');
+  })() });
+  assert.equal(noHost.status, 'missing');
+  assert.equal(check.checkAppsBackend({ app: { appsApi: '' }, live: {} }).status, 'missing');
+});

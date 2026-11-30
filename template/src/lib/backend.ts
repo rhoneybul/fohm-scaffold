@@ -4,7 +4,7 @@ import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import Constants from 'expo-constants';
 import { Platform } from 'react-native';
 
-import { apiBase, isWeb } from './config';
+import { apiBase, demoAllowed, isWeb } from './config';
 import { mediaBody, type PickedMedia } from './media';
 import { pageSide, sessionKey, sideHeaders, type Side } from './side';
 import type { HeldLink } from './tappLink';
@@ -303,19 +303,32 @@ function localBackend(side: Side): Backend {
   };
 }
 
-/** Picks the backend from what /api/health reports: a database and login settings mean the real one. */
-export async function connect(side: Side = pageSide()): Promise<Backend> {
-  try {
-    const health = (await fetch(`${apiBase()}/api/health`).then((r) => r.json())) as { db: string; auth: { url: string; key: string } | null; integrations?: Integrations };
-    if (health.db === 'ok' && health.auth)
+/** What a published app or site says when it can't reach the server (it never falls back to demo mode). */
+export const UNREACHABLE = 'We can’t reach the server right now. Check your connection and try again.';
+
+type Health = { db: string; auth: { url: string; key: string } | null; integrations?: Integrations };
+
+/**
+ * Picks the backend from what /api/health reports: a database and login
+ * settings mean the real one. Demo mode only while developing
+ * (`demoAllowed`); a published app or site tries a few times, then throws
+ * UNREACHABLE, so nothing anyone does is ever kept only on the device.
+ */
+export async function connect(side: Side = pageSide(), { tries = 3, wait = (ms: number) => new Promise<void>((r) => setTimeout(r, ms)) } = {}): Promise<Backend> {
+  for (let attempt = 0; attempt < tries; attempt++) {
+    const health = (await fetch(`${apiBase()}/api/health`)
+      .then((r) => r.json())
+      .catch(() => null)) as Health | null;
+    if (health?.db === 'ok' && health.auth)
       return apiBackend(
         // In the apps the session is kept in AsyncStorage; on the web, in the browser's storage, the dashboard's under its own key.
         createClient(health.auth.url, health.auth.key, { auth: { persistSession: true, detectSessionInUrl: isWeb, storage: isWeb ? undefined : AsyncStorage, storageKey: sessionKey(side) } }),
         { ...NO_INTEGRATIONS, ...health.integrations },
         side,
       );
-  } catch {
-    // No backend reachable (plain `expo start`, or no apiUrl in the apps): demo mode.
+    // No backend while developing (plain `expo start`, a local export): demo mode.
+    if (demoAllowed()) return localBackend(side);
+    if (attempt < tries - 1) await wait(1000 * 2 ** attempt);
   }
-  return localBackend(side);
+  throw new Error(UNREACHABLE);
 }

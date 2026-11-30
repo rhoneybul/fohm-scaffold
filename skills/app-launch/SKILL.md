@@ -51,7 +51,7 @@ The checklist page (below) is refreshed from its output: each item that turned *
 | Smoke tests | [smoke.md](reference/smoke.md) | `gh` |
 | Privacy policy and terms | [legal.md](reference/legal.md) | |
 
-The launch is done when `curl -s https://<domain>/api/health` says `"db": "ok"` with its migration and `auth`, the Smoke workflow is green, and the owner has opened `/admin`.
+The launch is done when `curl -s https://<domain>/api/health` says `"db": "ok"` with its migration and `auth`, the Smoke workflow is green, the simulator smoke passes on an iPhone build ([smoke.md](reference/smoke.md)), and the owner has opened `/admin`.
 
 ## 3. Grow: each optional, each off until its keys are set
 

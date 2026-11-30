@@ -8,6 +8,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { ErrorBoundary } from '@/components/error-boundary';
 import { hideNativeSplash, keepNativeSplash, LoadingSplash } from '@/components/logo-loader';
 import { TabBar } from '@/components/tab-bar';
+import { Unreachable } from '@/components/unreachable';
 import { screen } from '@/lib/analytics';
 import { isWeb } from '@/lib/config';
 import { canonicalFor } from '@/lib/landing';
@@ -90,6 +91,7 @@ export default function Layout() {
           <StatusBar style="dark" />
           <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: C.bg } }} />
           <TabBar />
+          <Unreachable />
           <BootSplash />
         </StoreProvider>
       </ErrorBoundary>

@@ -24,6 +24,7 @@ import os from 'node:os';
 import path from 'node:path';
 
 import { bumped } from './bump-app-version';
+import { addressProblem } from './check-backend.mjs';
 
 const SEMVER = /^(\d+)\.(\d+)\.(\d+)$/;
 
@@ -100,6 +101,9 @@ function main() {
   const commit = git(['rev-parse', `${ref}^{commit}`], root);
   const tags = git(['tag', '-l', `${prefix}v*`], root).split('\n').filter(Boolean);
   const appJson = JSON.parse(git(['show', `${commit}:${folder === '.' ? '' : `${folder}/`}app.json`], root));
+  // Never a build in demo mode: the address is checked here, and the Expo workflow checks it answers (scripts/check-backend.mjs).
+  const problem = addressProblem(appJson.expo?.extra?.apiUrl?.replace(/\/$/, ''));
+  if (problem) throw new Error(`Not releasing: ${problem}`);
   const version = nextVersion({ tags, prefix, appVersion: appJson.expo.version, bump, built: builtVersions(appDir) });
   console.log(`Release ${version}: ${platform}${submit ? ', to the stores' : ', build only'}, from ${commit.slice(0, 7)}`);
   if (dryRun) return;
