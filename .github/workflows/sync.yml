@@ -1,0 +1,44 @@
+# Doppler to every app's Vercel, Railway, Expo and GitHub (lib/sync.mjs), daily and
+# on demand (Actions → Sync keys → Run workflow, an app's prefix to do one).
+# Needs the repository secrets DOPPLER_TOKEN (a personal token), VERCEL_TOKEN,
+# EXPO_TOKEN, RAILWAY_TOKEN and REPO_ADMIN_TOKEN (for GitHub's secrets): without
+# DOPPLER_TOKEN it says so and stops. The Claude session that ports to the template
+# runs the same every day from the environment that holds the tokens.
+name: Sync keys
+
+on:
+  schedule:
+    - cron: '17 5 * * *'
+  workflow_dispatch:
+    inputs:
+      app:
+        description: An app's prefix (AULO), or several with commas; empty for every app
+        required: false
+      redeploy:
+        description: Redeploy production where a key changed
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Sync
+        env:
+          DOPPLER_TOKEN: ${{ secrets.DOPPLER_TOKEN }}
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+          RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
+          GH_TOKEN: ${{ secrets.REPO_ADMIN_TOKEN }}
+          APP: ${{ inputs.app }}
+          REDEPLOY: ${{ github.event_name == 'schedule' || inputs.redeploy }}
+        run: |
+          if [ -z "$DOPPLER_TOKEN" ]; then echo "No DOPPLER_TOKEN secret on this repository: nothing to sync."; exit 0; fi
+          node bin/fohm-scaffold.mjs sync ${APP:+--app "$APP"} $([ "$REDEPLOY" = true ] && echo --redeploy)

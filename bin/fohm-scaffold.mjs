@@ -13,6 +13,7 @@ import { NEXT, newApp } from '../lib/generate.mjs';
 import { QUESTIONS } from '../lib/options.mjs';
 import { SCHEMES, pickedScheme, suggestSchemes } from '../lib/schemes.mjs';
 import { SHARED_SECRETS, copySecrets, reposFor } from '../lib/secrets.mjs';
+import { sync as syncKeys } from '../lib/sync.mjs';
 
 const HELP = `fohm-scaffold: make a new app from the template
 
@@ -33,6 +34,12 @@ const HELP = `fohm-scaffold: make a new app from the template
       you like), each a whole palette: the accent and the neutrals with it. Pick
       one with new's --scheme; --accent builds one around your own brand colour.
       The schemes: ${SCHEMES.map((s) => s.id).join(', ')}.
+
+  sync [--app PREFIX[,PREFIX]] [--dry-run] [--redeploy] [--json]
+      Doppler to every app's Vercel, Railway, Expo and GitHub (lib/sync.mjs): the
+      keys in shared/prd and each app's <PREFIX>__ keys in apps/prd, to the targets
+      in its <PREFIX>__SYNC. Tokens from the environment: DOPPLER_TOKEN, VERCEL_TOKEN,
+      EXPO_TOKEN, RAILWAY_TOKEN (gh for GitHub). Names only are printed, never values.
 
   secrets [--repo owner/name[,owner/name]] [--all [--owner name]] [--json]
       Puts the keys every app shares (${SHARED_SECRETS.join(', ')}) on each
@@ -123,7 +130,23 @@ function secrets() {
   if (!r.ok) process.exitCode = 1;
 }
 
+async function sync() {
+  const env = process.env;
+  const only = typeof args.app === 'string' ? args.app.split(',').map((s) => s.trim()).filter(Boolean) : undefined;
+  const r = await syncKeys({
+    tokens: { doppler: env.DOPPLER_TOKEN, vercel: env.VERCEL_TOKEN, expo: env.EXPO_TOKEN, railway: env.RAILWAY_TOKEN },
+    only,
+    dryRun: !!args.dryRun,
+    redeploy: !!args.redeploy,
+    log: json ? () => {} : (line) => console.log(line),
+  });
+  if (json) console.log(JSON.stringify(r, null, 2));
+  else if (r.dryRun) console.log('Dry run: nothing was written.');
+  if (!r.ok) process.exitCode = 1;
+}
+
 async function main() {
+  if (cmd === 'sync') return sync();
   if (cmd === 'secrets') return secrets();
   if (cmd === 'schemes') return schemes();
   if (cmd !== 'new') {
