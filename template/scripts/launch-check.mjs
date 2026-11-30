@@ -32,7 +32,7 @@
  */
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
-import { api, appFrom, redirectUrls, dopplerNames, isSetupKey, vercelSync, DOPPLER_CONFIG } from './setup-app.mjs';
+import { api, appFrom, redirectUrls, dopplerNames, isSetupKey, prefixOf, APPS_PROJECT, SEP, DOPPLER_CONFIG } from './setup-app.mjs';
 
 export const DONE = 'done';
 export const MISSING = 'missing';
@@ -173,35 +173,36 @@ export async function checkSupabase({ app, env }) {
 
 // ── Doppler ──────────────────────────────────────────────────────────────────
 
-const DP = 'https://api.doppler.com/v3';
 /** Doppler's API has no way to say whether a secret has a value without answering with the value, so names are all it reads. */
 const NO_VALUE_CHECK = 'named; whether it has a value can\'t be read without reading the value';
 
 /**
  * Where the app's keys live when Doppler is set up (Set up app's doppler
- * step): its project, each of its own keys and each reference to a shared
- * key by name, the shared project's names, and the sync to Vercel with its
- * last run. Optional: without Doppler, the Vercel team's shared variables
+ * step): its own keys under its prefix in the apps project, the shared
+ * project's names, and its <PREFIX>__SYNC, which fohm-scaffold sync writes
+ * from. Optional: without Doppler, the Vercel team's shared variables
  * hold the shared keys. Returns the items and the app's names (null when
  * they couldn't be read).
  */
 export async function checkDoppler({ app, env }) {
   const D = 'Doppler';
-  const project = env.DOPPLER_PROJECT || app.slug;
+  const prefix = prefixOf(env.DOPPLER_PROJECT || app.slug);
   const sharedProject = env.DOPPLER_SHARED_PROJECT || 'shared';
   const own = (env.DOPPLER_APP_SECRETS || 'ANTHROPIC_API_KEY').split(',').map((x) => x.trim()).filter(Boolean);
   const opt = { required: false, ref: 'doppler.md' };
-  const names = [`The ${project} project`, `Shared keys in ${sharedProject}`, 'The sync to Vercel'];
+  const names = [`The app's keys in ${APPS_PROJECT} (${prefix}${SEP}…)`, `Shared keys in ${sharedProject}`, `Where they go (${prefix}${SEP}SYNC)`];
   if (!env.DOPPLER_TOKEN) return { items: [item(D, 'Doppler', OFF, { ...opt, detail: 'no DOPPLER_TOKEN: the shared keys come from the Vercel team\'s shared variables' })], names: null };
   const token = env.DOPPLER_TOKEN;
   const out = [];
   let has;
   try {
-    has = await dopplerNames({ token, project });
-    out.push(item(D, names[0], DONE, { ...opt, detail: `${has.length} name${has.length === 1 ? '' : 's'} in ${DOPPLER_CONFIG}` }));
+    has = (await dopplerNames({ token, project: APPS_PROJECT })).filter((n) => n.startsWith(prefix + SEP)).map((n) => n.slice(prefix.length + SEP.length));
+    out.push(has.length
+      ? item(D, names[0], DONE, { ...opt, detail: `${has.length} name${has.length === 1 ? '' : 's'} in ${APPS_PROJECT}/${DOPPLER_CONFIG}` })
+      : item(D, names[0], MISSING, { ...opt, fix: 'Run Set up app with DOPPLER_TOKEN: it names the app\'s keys and where they go.' }));
   } catch (e) {
     const missing = String(e.message).includes('404');
-    out.push(item(D, names[0], missing ? MISSING : NOT_CHECKED, { ...opt, detail: missing ? `no ${project} project with a ${DOPPLER_CONFIG} config` : reason(e), fix: missing ? 'Run Set up app with DOPPLER_TOKEN: it makes the project.' : '' }));
+    out.push(item(D, names[0], missing ? MISSING : NOT_CHECKED, { ...opt, detail: missing ? `no ${APPS_PROJECT} project with a ${DOPPLER_CONFIG} config` : reason(e), fix: missing ? 'Run Set up app with DOPPLER_TOKEN: it makes the project.' : '' }));
   }
   let shared = [];
   try {
@@ -213,25 +214,15 @@ export async function checkDoppler({ app, env }) {
   if (has) {
     for (const name of own) {
       out.push(has.includes(name)
-        ? item(D, `${name} (the app's own)`, DONE, { ...opt, detail: `${NO_VALUE_CHECK} (/api/health shows whether its integration is on)` })
-        : item(D, `${name} (the app's own)`, MISSING, { ...opt, fix: 'Run Set up app: it adds the name; the person types its value in Doppler\'s dashboard.' }));
+        ? item(D, `${name} (the app's own)`, DONE, { ...opt, detail: `${prefix}${SEP}${name}; ${NO_VALUE_CHECK} (/api/health shows whether its integration is on)` })
+        : item(D, `${name} (the app's own)`, MISSING, { ...opt, fix: `Run Set up app: it adds ${prefix}${SEP}${name}; the person types its value in Doppler's dashboard.` }));
     }
-    // An account's key stays in the shared project for Set up app, never referenced into an app.
-    for (const name of shared.filter((n) => !own.includes(n) && !isSetupKey(n))) {
-      out.push(has.includes(name)
-        ? item(D, `Reference to shared ${name}`, DONE, { ...opt, detail: `named (a reference to ${sharedProject}.${DOPPLER_CONFIG}, unless typed over by hand: telling which needs the value)` })
-        : item(D, `Reference to shared ${name}`, MISSING, { ...opt, fix: `Run Set up app: it adds \${${sharedProject}.${DOPPLER_CONFIG}.${name}}.` }));
-    }
+    out.push(has.includes('SYNC')
+      ? item(D, names[2], DONE, { ...opt, detail: `fohm-scaffold sync writes the app's keys and the shared ones to its targets (daily, and with Set up app)` })
+      : item(D, names[2], MISSING, { ...opt, fix: 'Run Set up app with DOPPLER_TOKEN and VERCEL_TOKEN: it writes the targets and runs the sync.' }));
   }
-  try {
-    const { integrations = [] } = (await api(`${DP}/integrations`, { token })) ?? {};
-    const sync = vercelSync(integrations, { project, vercelName: env.VERCEL_PROJECT || app.slug });
-    const healthy = sync && sync.enabled !== false && (!sync.status || sync.status === 'synced');
-    out.push(!sync
-      ? item(D, names[2], MISSING, { ...opt, fix: integrations.some((i) => i.type === 'vercel') ? 'Run Set up app with DOPPLER_TOKEN and VERCEL_TOKEN: it makes the sync (production only).' : 'Doppler → Integrations → Vercel, once for every app; then Set up app.' })
-      : item(D, names[2], DONE, { ...opt, detail: `${sync.description ?? ''}, ${sync.status ?? 'status unknown'}, last synced ${sync.lastSyncedAt ?? 'never'}${sync.enabled === false ? ', paused' : ''}`, warn: !healthy }));
-  } catch (e) { out.push(item(D, names[2], NOT_CHECKED, { ...opt, detail: reason(e) })); }
-  return { items: out, names: has ?? null };
+  const appNames = has ? [...new Set([...has.filter((n) => n !== 'SYNC'), ...shared.filter((n) => !isSetupKey(n))])] : null;
+  return { items: out, names: appNames };
 }
 
 // ── Vercel ───────────────────────────────────────────────────────────────────

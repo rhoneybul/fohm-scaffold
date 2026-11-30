@@ -331,70 +331,73 @@ export function vercelSync(integrations, { project, vercelName }) {
  * variable of the same name is unlinked from the project first, or the two
  * clash. Reads only names: no value leaves Doppler through this step.
  */
-export async function doppler({ token, project, sharedProject = 'shared', appSecrets = ['ANTHROPIC_API_KEY'], vercelToken, vercelTeam, vercelName, vercelId, integrationSlug }) {
-  const made = await dopplerProject({ token, project, description: `${project}: its own keys, and references to ${sharedProject}` });
-  log(`  project ${project}${made.made ? ' made' : ' there'}`);
+/** Where every app's own keys live in Doppler, each named `<PREFIX>__<NAME>`, with its targets in `<PREFIX>__SYNC` (fohm-scaffold sync). */
+export const APPS_PROJECT = 'apps';
+export const SEP = '__';
+/** The app's prefix in the apps project: its slug in capitals, other characters as one underscore. */
+export const prefixOf = (slug) => String(slug).toUpperCase().replace(/[^A-Z0-9]+/g, '_').replace(/^_+|_+$/g, '');
+
+/** Runs fohm-scaffold's sync for one app: Doppler to its Vercel (and Expo, Railway, GitHub), redeploying where a key changed. */
+export function runFohmSync(prefix, env = process.env) {
+  execFileSync('npx', ['-y', 'github:rhoneybul/fohm-scaffold', 'sync', '--app', prefix, '--redeploy'], { stdio: 'inherit', env });
+}
+
+/**
+ * Where the app's keys live when Doppler is set up (the app-launch skill's
+ * doppler.md): one `apps` project for every app, so Doppler's free plan (10
+ * projects, 5 syncs) never caps the apps. In its `prd`, the app's own keys by
+ * name (`<PREFIX>__ANTHROPIC_API_KEY`, empty, for the person to fill) and
+ * `<PREFIX>__SYNC`, the targets fohm-scaffold sync writes to: the Vercel
+ * project, and the Expo app for its EXPO_PUBLIC_ keys. The keys every app uses
+ * stay in `shared` and reach each app through the sync. Reads only names.
+ */
+export async function doppler({ token, project, sharedProject = 'shared', appsProject = APPS_PROJECT, appSecrets = ['ANTHROPIC_API_KEY'], vercelToken, vercelTeam, vercelName, vercelId, expoApp, runSync = runFohmSync }) {
+  const prefix = prefixOf(project);
+  const made = await dopplerProject({ token, project: appsProject, description: `Every app's own keys as <PREFIX>${SEP}NAME, and where they go in <PREFIX>${SEP}SYNC (fohm-scaffold sync)` });
+  log(`  project ${appsProject}${made.made ? ' made' : ' there'}; this app's keys are ${prefix}${SEP}…`);
 
   const shared = await dopplerNames({ token, project: sharedProject }).catch((e) => {
     if (!String(e.message).includes('404')) throw e;
-    log(`  no ${sharedProject} project (or no ${DOPPLER_CONFIG} config in it): no shared keys to reference`);
+    log(`  no ${sharedProject} project (or no ${DOPPLER_CONFIG} config in it): no shared keys`);
     return [];
   });
-  const has = new Set(await dopplerNames({ token, project }));
+  const mine = (await dopplerNames({ token, project: appsProject })).filter((n) => n.startsWith(prefix + SEP)).map((n) => n.slice(prefix.length + SEP.length));
+  const has = new Set(mine);
+  // An account's key (Supabase's, Vercel's) is for setting apps up, never for an app's runtime: one under the app's prefix is taken out before the sync could copy it.
+  for (const name of [...has].filter(isSetupKey)) {
+    await api(`${DP}/configs/config/secret?project=${encodeURIComponent(appsProject)}&config=${DOPPLER_CONFIG}&name=${encodeURIComponent(prefix + SEP + name)}`, { token, method: 'DELETE' });
+    has.delete(name);
+    log(`  ${prefix}${SEP}${name}: taken out (an account's key, never synced into an app)`);
+  }
   // A key the Vercel team already gives the app (its AI key, say) has a value there and none in Doppler yet:
   // naming it empty here would unlink the team's and sync the empty one over it. It stays the team's until it's typed into Doppler.
   const fromTeam = vercelToken && vercelId && appSecrets.some((n) => !has.has(n)) ? await linkedTeamNames({ token: vercelToken, team: vercelTeam, projectId: vercelId }) : [];
-  // An account's key (Supabase's, Vercel's) is for setting apps up, never for an app's runtime: it isn't
-  // referenced, and one already in the app's config is taken out before the sync could copy it into Vercel.
-  for (const name of [...has].filter(isSetupKey)) {
-    await api(`${DP}/configs/config/secret?project=${encodeURIComponent(project)}&config=${DOPPLER_CONFIG}&name=${encodeURIComponent(name)}`, { token, method: 'DELETE' });
-    has.delete(name);
-    log(`  ${name}: taken out (an account's key, never synced into an app)`);
-  }
   const missing = {};
   for (const name of appSecrets) {
     if (has.has(name)) continue;
-    if (fromTeam.includes(name)) log(`  ${name}: left on the Vercel team's shared variable, which has its value; type it into ${project}/${DOPPLER_CONFIG} and run Set up app again to move it`);
-    else missing[name] = '';
+    if (fromTeam.includes(name)) log(`  ${name}: left on the Vercel team's shared variable, which has its value; type it into ${appsProject}/${DOPPLER_CONFIG} as ${prefix}${SEP}${name} and run Set up app again to move it`);
+    else missing[prefix + SEP + name] = '';
   }
-  for (const name of shared) if (!has.has(name) && !(name in missing) && !isSetupKey(name)) missing[name] = sharedReference(sharedProject, name);
+  if (!has.has('SYNC')) {
+    const targets = {};
+    if (vercelName) targets.vercel = [{ ...(vercelTeam ? { team: vercelTeam } : {}), project: vercelName }];
+    if (expoApp) targets.expo = { app: expoApp, names: [] };
+    missing[prefix + SEP + 'SYNC'] = JSON.stringify(targets);
+  }
   if (Object.keys(missing).length) {
-    await dopplerWrite({ token, project, secrets: missing });
-    const own = Object.keys(missing).filter((n) => missing[n] === '');
-    const refs = Object.keys(missing).filter((n) => missing[n] !== '');
-    if (own.length) log(`  named ${own.join(', ')}: empty, for the person to fill in Doppler`);
-    if (refs.length) log(`  referenced ${refs.join(', ')} from ${sharedProject}`);
+    await dopplerWrite({ token, project: appsProject, secrets: missing });
+    log(`  named ${Object.keys(missing).join(', ')}${Object.keys(missing).some((n) => missing[n] === '') ? ' (the empty ones for the person to fill in Doppler)' : ''}`);
   } else log('  every name already there');
-  const names = [...new Set([...has, ...Object.keys(missing)])];
+  const own = [...new Set([...has, ...appSecrets.filter((n) => !fromTeam.includes(n))])].filter((n) => n !== 'SYNC');
+  const names = [...new Set([...own, ...shared.filter((n) => !isSetupKey(n))])];
 
   if (!vercelToken || !vercelId) {
     log('  sync to Vercel: skipped (no VERCEL_TOKEN)');
     return { names, synced: false };
   }
-  const { integrations = [] } = (await api(`${DP}/integrations`, { token })) ?? {};
-  const existing = vercelSync(integrations, { project, vercelName });
-  if (existing) {
-    log(`  sync to Vercel ${vercelName} there (${existing.status ?? 'status unknown'}, last ${existing.lastSyncedAt ?? 'never'})`);
-    return { names, synced: false, sync: existing };
-  }
-  const integration = vercelIntegration(integrations, integrationSlug);
-  if (!integration) {
-    log('  sync to Vercel: no Vercel integration in Doppler yet (Doppler → Integrations → Vercel, once)');
-    return { names, synced: false };
-  }
-
   await unlinkShared({ token: vercelToken, team: vercelTeam, projectId: vercelId, names });
-
-  let teamId = vercelTeam;
-  if (!teamId) {
-    const { options } = (await api(`${DP}/integrations/integration/options?integration=${integration.slug}`, { token })) ?? {};
-    teamId = options?.teams?.[0]?.id;
-  }
-  await api(`${DP}/configs/config/syncs?project=${encodeURIComponent(project)}&config=${DOPPLER_CONFIG}`, {
-    token, method: 'POST',
-    body: { integration: integration.slug, import_option: 'prefer_integration', data: { team_id: teamId, project_id: vercelId, target_id: 'production', variable_type: 'sensitive' } },
-  });
-  log(`  sync to Vercel ${vercelName} made: production only, its variables imported first and kept`);
+  runSync(prefix);
+  log(`  synced ${prefix} to Vercel with fohm-scaffold sync`);
   return { names, synced: true };
 }
 
@@ -738,7 +741,7 @@ export async function main() {
     sharedProject: env.DOPPLER_SHARED_PROJECT || 'shared',
     appSecrets: list(env.DOPPLER_APP_SECRETS, 'ANTHROPIC_API_KEY'),
     vercelToken: env.VERCEL_TOKEN, vercelTeam: env.VERCEL_TEAM, vercelName, vercelId,
-    integrationSlug: env.DOPPLER_VERCEL_INTEGRATION,
+    expoApp: app.owner ? `@${app.owner}/${app.slug}` : undefined,
   }));
 
   await run('vercel', env.VERCEL_TOKEN, () => vercel({

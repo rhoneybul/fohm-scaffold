@@ -170,77 +170,69 @@ async function printed(fn: () => Promise<unknown>) {
   return lines.join('\n');
 }
 
-test('doppler: makes the project, names its own keys, references the shared ones, unlinks the team variable, then syncs', async () => {
+test('doppler: one apps project for every app: the app\'s own keys under its prefix, its targets in <PREFIX>__SYNC, the team variable unlinked, then our sync', async () => {
   const calls = fake([
-    ['POST /v3/projects', { project: { slug: 'trail' } }],
-    ['GET names?project=shared', { names: ['SLACK_WEBHOOK_URL', 'RESEND_API_KEY'] }],
-    ['GET names?project=trail', { names: [] }],
+    ['POST /v3/projects', { project: { slug: 'apps' } }],
+    ['GET names?project=shared', { names: ['SLACK_WEBHOOK_URL', 'RESEND_API_KEY', 'VERCEL_TOKEN'] }],
+    ['GET names?project=apps', { names: ['OTHER__ANTHROPIC_API_KEY', 'OTHER__SYNC'] }],
     // Doppler answers a write with the config's values: it must be dropped unread.
-    ['POST /v3/configs/config/secrets', { secrets: { ANTHROPIC_API_KEY: { raw: VALUE, computed: VALUE } } }],
-    ['GET /v3/integrations', { integrations: [INTEGRATION, { slug: 'int-railway', type: 'railway', syncs: [] }] }],
-    ['GET /v1/env', { data: [{ id: 'e1', key: 'SLACK_WEBHOOK_URL', projectId: ['prj1', 'other'] }, { id: 'e2', key: 'SLACK_WEBHOOK_URL', projectId: ['other'] }, { id: 'e3', key: 'MAPBOX_TOKEN', projectId: ['prj1'] }] }],
+    ['POST /v3/configs/config/secrets', { secrets: { TRAIL__ANTHROPIC_API_KEY: { raw: VALUE, computed: VALUE } } }],
+    ['GET /v1/env', { data: [{ id: 'e1', key: 'SLACK_WEBHOOK_URL', projectId: ['prj1', 'other'] }, { id: 'e3', key: 'MAPBOX_TOKEN', projectId: ['prj1'] }] }],
     ['PATCH /v1/env', { updated: [{ id: 'e1' }], failed: [] }],
-    ['POST /v3/configs/config/syncs', { sync: { slug: 's1' } }],
   ]);
+  const synced: string[] = [];
   let result: { names: string[]; synced: boolean } | undefined;
-  const out = await printed(async () => { result = await setup.doppler(DOPPLER_ARGS); });
-  assert.ok(calls.some((c) => c.method === 'POST' && c.url.endsWith('/v3/projects')), 'the project is made');
+  const out = await printed(async () => { result = await setup.doppler({ ...DOPPLER_ARGS, expoApp: '@acme/trail', runSync: (p: string) => synced.push(p) }); });
+  assert.ok(calls.some((c) => c.method === 'POST' && c.url.endsWith('/v3/projects') && (c.body as { name: string }).name === 'apps'), 'the apps project, made once for every app');
   const write = calls.find((c) => c.url.endsWith('/v3/configs/config/secrets'))!;
-  assert.deepEqual(write.body, { project: 'trail', config: 'prd', secrets: {
-    ANTHROPIC_API_KEY: '',
-    SLACK_WEBHOOK_URL: '${shared.prd.SLACK_WEBHOOK_URL}',
-    RESEND_API_KEY: '${shared.prd.RESEND_API_KEY}',
-  } });
-  const patches = calls.filter((c) => c.method === 'PATCH');
-  assert.deepEqual(patches.map((c) => c.body), [{ updates: { e1: { projectIdUpdates: { unlink: ['prj1'] } } } }], 'only the clashing variable linked to this project');
-  const sync = calls.findIndex((c) => c.url.includes('/configs/config/syncs'));
-  assert.ok(calls.findIndex((c) => c.method === 'PATCH') < sync, 'unlinked before the sync');
-  assert.match(calls[sync].url, /project=trail&config=prd/);
-  assert.deepEqual(calls[sync].body, { integration: 'int-vercel', import_option: 'prefer_integration', data: { team_id: 'team_1', project_id: 'prj1', target_id: 'production', variable_type: 'sensitive' } });
+  assert.deepEqual(write.body, { project: 'apps', config: 'prd', secrets: {
+    TRAIL__ANTHROPIC_API_KEY: '',
+    TRAIL__SYNC: JSON.stringify({ vercel: [{ team: 'team_1', project: 'trail' }], expo: { app: '@acme/trail', names: [] } }),
+  } }, 'no references: the shared keys reach the app through the sync');
+  assert.deepEqual(calls.filter((c) => c.method === 'PATCH').map((c) => c.body), [{ updates: { e1: { projectIdUpdates: { unlink: ['prj1'] } } } }], 'only the clashing team variable linked to this project');
+  assert.deepEqual(synced, ['TRAIL']);
   assert.equal(result!.synced, true);
-  assert.deepEqual(result!.names.sort(), ['ANTHROPIC_API_KEY', 'RESEND_API_KEY', 'SLACK_WEBHOOK_URL']);
+  assert.deepEqual(result!.names.sort(), ['ANTHROPIC_API_KEY', 'RESEND_API_KEY', 'SLACK_WEBHOOK_URL'], 'never an account key');
   assert.ok(!calls.some(readsValues), 'only names are read');
+  assert.ok(!calls.some((c) => c.url.includes('/configs/config/syncs')), 'no Doppler sync: its free plan stops at five');
   assert.ok(!out.includes(VALUE) && !JSON.stringify(result).includes(VALUE), 'the write\'s answer is never kept or printed');
 });
 
-test('doppler: an account\'s key is never referenced into the app, one already there is taken out, and a 403 on the team\'s variables still syncs', async () => {
+test('doppler: an account\'s key under the app\'s prefix is taken out, and a 403 on the team\'s variables still syncs', async () => {
   const calls: Call[] = [];
   globalThis.fetch = (async (url: string, init: RequestInit = {}) => {
     const method = init.method ?? 'GET';
     calls.push({ method, url, body: typeof init.body === 'string' ? JSON.parse(init.body) : undefined });
     const ok = (o: unknown) => new Response(JSON.stringify(o), { status: 200 });
-    if (url.includes('names?project=shared')) return ok({ names: ['SLACK_WEBHOOK_URL', 'SUPABASE_ACCESS_TOKEN', 'FIREBASE_SERVICE_ACCOUNT'] });
-    if (url.includes('names?project=trail')) return ok({ names: ['SUPABASE_ACCESS_TOKEN'] });
-    if (url.includes('/v3/integrations')) return ok({ integrations: [INTEGRATION] });
+    if (url.includes('names?project=shared')) return ok({ names: ['SLACK_WEBHOOK_URL', 'SUPABASE_ACCESS_TOKEN'] });
+    if (url.includes('names?project=apps')) return ok({ names: ['TRAIL__SUPABASE_ACCESS_TOKEN', 'TRAIL__SYNC'] });
     if (method === 'GET' && url.includes('/v1/env')) return new Response('{"error":{"code":"forbidden"}}', { status: 403 });
     return ok({});
   }) as typeof fetch;
-  const result = await setup.doppler(DOPPLER_ARGS);
+  const synced: string[] = [];
+  const result = await setup.doppler({ ...DOPPLER_ARGS, runSync: (p: string) => synced.push(p) });
   const del = calls.filter((c) => c.method === 'DELETE');
   assert.equal(del.length, 1);
-  assert.match(del[0]!.url, /\/v3\/configs\/config\/secret\?project=trail&config=prd&name=SUPABASE_ACCESS_TOKEN$/);
+  assert.match(del[0]!.url, /\/v3\/configs\/config\/secret\?project=apps&config=prd&name=TRAIL__SUPABASE_ACCESS_TOKEN$/);
   const write = calls.find((c) => c.url.endsWith('/v3/configs/config/secrets'))!;
-  assert.deepEqual(write.body, { project: 'trail', config: 'prd', secrets: { ANTHROPIC_API_KEY: '', SLACK_WEBHOOK_URL: '${shared.prd.SLACK_WEBHOOK_URL}' } });
-  assert.ok(calls.findIndex((c) => c.method === 'DELETE') < calls.findIndex((c) => c.url.includes('/configs/config/syncs')), 'taken out before the sync');
-  assert.equal(result.synced, true);
+  assert.deepEqual(write.body, { project: 'apps', config: 'prd', secrets: { TRAIL__ANTHROPIC_API_KEY: '' } }, 'its targets are already there, so left as they are');
+  assert.deepEqual(synced, ['TRAIL']);
   assert.ok(!result.names.includes('SUPABASE_ACCESS_TOKEN'));
   assert.ok(!calls.some(readsValues));
 });
 
 test('doppler: an app key the Vercel team already gives the app is left there, never named empty, unlinked or synced over', async () => {
   const calls = fake([
-    ['POST /v3/projects', { project: { slug: 'trail' } }],
+    ['POST /v3/projects', { project: { slug: 'apps' } }],
     ['GET names?project=shared', { names: ['SLACK_WEBHOOK_URL'] }],
-    ['GET names?project=trail', { names: [] }],
+    ['GET names?project=apps', { names: [] }],
     ['POST /v3/configs/config/secrets', {}],
-    ['GET /v3/integrations', { integrations: [INTEGRATION] }],
     ['GET /v1/env', { data: [{ id: 'e9', key: 'ANTHROPIC_API_KEY', projectId: ['prj1'] }] }],
-    ['POST /v3/configs/config/syncs', { sync: { slug: 's1' } }],
   ]);
   let result: { names: string[] } | undefined;
-  const out = await printed(async () => { result = await setup.doppler(DOPPLER_ARGS); });
+  const out = await printed(async () => { result = await setup.doppler({ ...DOPPLER_ARGS, runSync: () => {} }); });
   const write = calls.find((c) => c.url.endsWith('/v3/configs/config/secrets'))!;
-  assert.deepEqual((write.body as { secrets: unknown }).secrets, { SLACK_WEBHOOK_URL: '${shared.prd.SLACK_WEBHOOK_URL}' }, 'the AI key isn’t named empty');
+  assert.deepEqual(Object.keys((write.body as { secrets: object }).secrets), ['TRAIL__SYNC'], 'the AI key isn’t named empty');
   assert.ok(!calls.some((c) => c.method === 'PATCH'), 'nor unlinked from the team');
   assert.ok(!result!.names.includes('ANTHROPIC_API_KEY'));
   assert.match(out, /ANTHROPIC_API_KEY: left on the Vercel team/);
@@ -249,32 +241,39 @@ test('doppler: an app key the Vercel team already gives the app is left there, n
 test('doppler: a plan with no syncs left says what to do', () => {
   const hint = setup.hintFor('doppler', 'POST https://api.doppler.com/v3/configs/config/syncs → 400 {"messages":["Your workplace has reached its limit of 5 config syncs."],"data":{"code":"limitError"}}');
   assert.match(hint, /Team plan/);
-  assert.match(hint, /delete a sync/);
 });
 
-test('doppler: a second run changes nothing', async () => {
+test('doppler: a second run writes nothing to Doppler and syncs again', async () => {
   const calls = fake([
-    ['GET /v3/projects/project', { project: { slug: 'trail' } }],
+    ['GET /v3/projects/project', { project: { slug: 'apps' } }],
     ['GET names?project=shared', { names: ['SLACK_WEBHOOK_URL'] }],
-    ['GET names?project=trail', { names: ['ANTHROPIC_API_KEY', 'SLACK_WEBHOOK_URL'] }],
-    ['GET /v3/integrations', { integrations: [{ ...INTEGRATION, syncs: [{ project: 'trail', config: 'prd', description: 'trail / Production / Secret', status: 'synced', lastSyncedAt: '2026-11-25T15:46:56Z' }] }] }],
+    ['GET names?project=apps', { names: ['TRAIL__ANTHROPIC_API_KEY', 'TRAIL__SYNC'] }],
+    ['GET /v1/env', { data: [] }],
   ]);
-  const result = await setup.doppler(DOPPLER_ARGS);
+  const synced: string[] = [];
+  const result = await setup.doppler({ ...DOPPLER_ARGS, runSync: (p: string) => synced.push(p) });
   assert.deepEqual(calls.filter((c) => c.method !== 'GET'), [], 'no write');
-  assert.equal(result.synced, false);
+  assert.deepEqual(synced, ['TRAIL'], 'the sync itself skips what hasn\'t changed');
+  assert.equal(result.synced, true);
   assert.ok(!calls.some(readsValues));
 });
 
-test('doppler: without Vercel it names the keys and makes no sync; the vercel step leaves Doppler\'s names alone', async () => {
+test('doppler: the prefix is the slug in capitals', () => {
+  assert.equal(setup.prefixOf('strawberry-fields'), 'STRAWBERRY_FIELDS');
+});
+
+test('doppler: without Vercel it names the keys and syncs nothing; the vercel step leaves Doppler\'s names alone', async () => {
   let calls = fake([
     ['GET /v3/projects/project', {}],
     ['GET names?project=shared', { names: [] }],
-    ['GET names?project=trail', { names: [] }],
+    ['GET names?project=apps', { names: [] }],
     ['POST /v3/configs/config/secrets', {}],
   ]);
-  const result = await setup.doppler({ token: 't', project: 'trail', appSecrets: ['ANTHROPIC_API_KEY', 'OPENAI_API_KEY'] });
-  assert.deepEqual(calls.find((c) => c.method === 'POST')!.body, { project: 'trail', config: 'prd', secrets: { ANTHROPIC_API_KEY: '', OPENAI_API_KEY: '' } });
-  assert.ok(!calls.some((c) => c.url.includes('/integrations') || c.url.includes('vercel.com')), 'no sync');
+  let synced = 0;
+  const result = await setup.doppler({ token: 't', project: 'trail', appSecrets: ['ANTHROPIC_API_KEY', 'OPENAI_API_KEY'], runSync: () => { synced++; } });
+  assert.deepEqual(calls.find((c) => c.method === 'POST')!.body, { project: 'apps', config: 'prd', secrets: { TRAIL__ANTHROPIC_API_KEY: '', TRAIL__OPENAI_API_KEY: '', TRAIL__SYNC: '{}' } });
+  assert.ok(!calls.some((c) => c.url.includes('vercel.com')), 'no Vercel');
+  assert.equal(synced, 0);
   assert.equal(result.synced, false);
 
   calls = fake([
