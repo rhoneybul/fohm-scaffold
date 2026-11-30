@@ -33,6 +33,8 @@ interface Store {
   me: User | null;
   db: DB;
   error: string | null;
+  /** Tries to reach the server again, after it couldn't be reached at the start. */
+  retry(): void;
   /** Which integrations the server has switched on. */
   integrations: Integrations;
   refresh(): Promise<void>;
@@ -115,7 +117,10 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     return w;
   }, []);
 
-  useEffect(() => {
+  /** Reaches the server (src/lib/backend.ts: never demo mode once published); again from the can't-reach screen. */
+  const start = useCallback(() => {
+    setError(null);
+    setReady(false);
     connect()
       .then(async (b) => {
         initSentry(b.integrations.sentry);
@@ -130,6 +135,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       .catch((e) => setError(String(e?.message ?? e)))
       .finally(() => setReady(true));
   }, [load]);
+
+  useEffect(start, [start]);
 
   // Once signed in: analytics and error reports know who, and a phone registers for push.
   useEffect(() => {
@@ -171,6 +178,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       me,
       db,
       error,
+      retry: start,
       integrations: backend?.integrations ?? NO_INTEGRATIONS,
       refresh,
       signInWithGoogle,
@@ -376,7 +384,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         await refresh();
       },
     };
-  }, [backend, who, me, db, ready, error, load]);
+  }, [backend, who, me, db, ready, error, load, start]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

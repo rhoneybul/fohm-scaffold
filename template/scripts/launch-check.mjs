@@ -19,6 +19,7 @@
  *             to the shared ones by name, the sync to Vercel
  *   vercel    the project, its variables, the shared ones      VERCEL_TOKEN
  *   live site /api/health: the database and the integrations   (none)
+ *             and the address the apps use (app.json apiUrl)
  *   expo      the project, iOS and Android credentials, the    EXPO_TOKEN
  *             account's App Store Connect variables
  *   app store eas.json, store.config.json, the screenshots      (none)
@@ -72,6 +73,8 @@ export function appContext(appDir) {
     ...app,
     dir: appDir,
     site: (process.env.SITE_URL || appJson.extra?.apiUrl || '').replace(/\/$/, ''),
+    /** Where the iPhone and Android apps send their requests; SITE_URL never stands in for it. */
+    appsApi: (appJson.extra?.apiUrl || '').replace(/\/$/, ''),
     tablet: appJson.ios?.supportsTablet === true,
     push: (appJson.plugins ?? []).some((p) => (Array.isArray(p) ? p[0] : p) === 'expo-notifications'),
     routes: /\broutes:\s*true\b/.test(brand),
@@ -298,6 +301,7 @@ export async function liveHealth(site) {
     res = await fetch(`${site}/api/health`, { signal: AbortSignal.timeout(15_000) });
   } catch (e) {
     const code = typeof e.cause?.code === 'string' ? `, ${e.cause.code}` : '';
+    if (e.cause?.code === 'ENOTFOUND') return { health: null, status: 'no host', why: `${site} doesn't resolve: no DNS record for it` };
     return { health: null, why: `couldn't reach ${site} from here (blocked by this network, or the site is down${code})` };
   }
   const text = await res.text();
@@ -323,6 +327,25 @@ export function checkHealth({ app, live }) {
       ? item(L, 'Sign-in (Supabase Auth)', DONE)
       : item(L, 'Sign-in (Supabase Auth)', MISSING, { fix: 'SUPABASE_PUBLISHABLE_KEY in Vercel (Set up app), then redeploy.', ref: 'supabase.md' }),
   ];
+}
+
+/**
+ * The address the apps use. Without a backend there, a build can't open
+ * (scripts/check-backend.mjs stops the publish), so this is checked apart from
+ * the site: an app's iPhone build once pointed at a domain nobody owned.
+ */
+export function checkAppsBackend({ app, live }) {
+  const name = 'The apps\' backend (app.json apiUrl)';
+  const fix = 'Point expo.extra.apiUrl in app.json at an address the Vercel project serves (its Domains), then build the apps again.';
+  if (!app.appsApi) return item('The live site', name, MISSING, { detail: 'not set: the iPhone and Android apps have no server', fix, ref: 'vercel.md' });
+  const h = live.health;
+  if (h) return h.db === 'ok' && h.auth
+    ? item('The live site', name, DONE, { detail: app.appsApi })
+    : item('The live site', name, MISSING, { detail: `${app.appsApi} has no database or sign-in: the apps can't open`, fix, ref: 'vercel.md' });
+  const answered = live.status && live.status !== 403 && live.status !== 407;
+  return answered
+    ? item('The live site', name, MISSING, { detail: `${live.why}: the apps can't open`, fix, ref: 'vercel.md' })
+    : item('The live site', name, NOT_CHECKED, { detail: live.why, ref: 'vercel.md' });
 }
 
 // ── Integrations ────────────────────────────────────────────────────────────
@@ -584,9 +607,11 @@ export async function launchCheck({ appDir = '.', env = process.env, now = Date.
     liveHealth(app.site),
     checkExpo({ app, env, now }),
   ]);
+  const appsLive = app.appsApi && app.appsApi !== app.site ? await liveHealth(app.appsApi) : live;
   const items = [
     ...github, ...supabase, ...dopplerResult.items, ...vercel.items,
     ...checkHealth({ app, live }),
+    checkAppsBackend({ app, live: appsLive }),
     ...expo,
     ...checkAppStore({ app }),
     ...checkLanding({ app }),

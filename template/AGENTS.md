@@ -343,7 +343,14 @@ preview works before Supabase is set up.
   `tests/api-build.test.ts` compiles the API as Vercel does and loads every
   route in plain Node to catch it.
 - **Demo mode** (no database) keeps working: a new collection needs only its
-  place in `DB` and `EMPTY_DB`.
+  place in `DB` and `EMPTY_DB`. It is for developing only (nothing is
+  published in demo mode): `expo start` or the export on this machine
+  (`demoAllowed`, `src/lib/demoMode.ts`); a published app or site that can't
+  reach the server shows Can't reach with Try again
+  (`src/components/unreachable.tsx`), and the Expo workflow builds nothing
+  until app.json's `apiUrl` answers with a database and sign-in
+  (`scripts/check-backend.mjs`). Before a store release, and after a change to
+  native code, run the simulator smoke (`docs/SIMULATOR-SMOKE.md`).
 - **Web, iOS and Android from one codebase.** Guard browser-only APIs
   (`window`, `document`) with `isWeb` from `src/lib/config.ts`, and use
   `confirmAsync` instead of `window.confirm`. Check native builds still bundle:
