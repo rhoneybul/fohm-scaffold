@@ -8,6 +8,7 @@
  * them, and `npm run brand` rewrites both. Plain logic, tested in Node.
  */
 import { BOX, markSvg } from './logo';
+import { sessionKey, sideOfPath } from './side';
 
 /**
  * The splash: the brand's ink (`C.ink`) with the mark in white, in light and
@@ -69,6 +70,23 @@ const END = '<!-- /splash -->';
  * sits beside #root, over it, until LoadingSplash has drawn under it and
  * takes it away (`hideNativeSplash`), so the page is never blank.
  */
+/**
+ * On the web the launch screen is the app's, never the website's (Robert,
+ * Nov 2026: a big throbbing mark made the landing page look like the app).
+ * Only a visitor with a session on the page's side sees it: the app's
+ * (Supabase's `sb-…-auth-token`) anywhere but /admin, the dashboard's
+ * there. A signed-out visitor on the landing page, sign-in or the legal pages
+ * gets the page as a website. The apps always show it.
+ */
+const sessionPattern = (path: string) => (sideOfPath(path) === 'dashboard' ? `^${sessionKey('dashboard')}$` : '^sb-.+-auth-token$');
+
+/** Whether a web page at `path`, with these keys in localStorage, shows the launch screen. */
+export const webSplashFor = (path: string, storageKeys: string[]) => storageKeys.some((k) => new RegExp(sessionPattern(path)).test(k));
+
+/** The same rule in the page itself, before any script loads: it takes the splash away for a signed-out visitor. */
+const splashGate = () =>
+  `<script>(function(){try{var p=location.pathname,d=p==='/admin'||p.indexOf('/admin/')===0,r=new RegExp(d?${JSON.stringify(sessionPattern('/admin'))}:${JSON.stringify(sessionPattern('/'))});if(!Object.keys(localStorage).some(function(k){return r.test(k)}))document.getElementById('splash').remove()}catch(e){}})()</script>`;
+
 export function splashHtml(): string {
   const { scale, opacity } = throbAt(0);
   const settle = Math.round((THROB.settleMs / THROB_MS) * 100);
@@ -78,6 +96,7 @@ export function splashHtml(): string {
     `<style>@keyframes splash-throb{0%,100%{transform:scale(1);opacity:1;animation-timing-function:${CSS_EASING.settle}}${settle}%{transform:scale(${scale});opacity:${opacity};animation-timing-function:${CSS_EASING.swell}}}#splash svg{animation:splash-throb ${THROB_MS}ms infinite}@media (prefers-reduced-motion:reduce){#splash svg{animation:none}}</style>`,
     markSvg({ size: SPLASH.size, color: SPLASH.mark, label: 'Loading' }),
     '</div>',
+    splashGate(),
     END,
   ].join('');
 }

@@ -22,7 +22,7 @@ import Svg, { Path } from 'react-native-svg';
 import { APP } from '@/lib/brand';
 import { FILL_RULE, MARK_PATH } from '@/lib/logo';
 import { isWeb } from '@/lib/config';
-import { FADE_MS, phaseAt, SPLASH, THROB, throbAt, throbs, VIEWBOX } from '@/lib/splash';
+import { FADE_MS, phaseAt, SPLASH, THROB, throbAt, throbs, VIEWBOX, webSplashFor } from '@/lib/splash';
 import { C, F } from '@/lib/theme';
 
 const NATIVE_DRIVER = Platform.OS !== 'web';
@@ -157,12 +157,25 @@ export function hideNativeSplash() {
  * middle of the whole window, then the throb. Over everything, the tab bar
  * included, so nothing peeks out. Once `leaving`, it fades and calls `onGone`.
  */
+/** Whether this page shows the launch screen: always in the apps; on the web only with a session (webSplashFor in src/lib/splash.ts), decided once as the page opens. */
+const SHOWS_SPLASH = (() => {
+  if (!isWeb || typeof window === 'undefined') return true;
+  try {
+    return webSplashFor(window.location.pathname, Object.keys(window.localStorage));
+  } catch {
+    return true;
+  }
+})();
+
 export function LoadingSplash({ label = 'Loading', leaving = false, onGone }: { label?: string; leaving?: boolean; onGone?: () => void }) {
   const fade = useRef(new Animated.Value(1)).current;
   useEffect(() => {
+    if (!SHOWS_SPLASH) return;
     if (!leaving) return;
     Animated.timing(fade, { toValue: 0, duration: FADE_MS, easing: Easing.out(Easing.quad), useNativeDriver: NATIVE_DRIVER }).start(() => onGone?.());
   }, [leaving, fade, onGone]);
+  // A signed-out visitor on the web sees the website, never the app's launch screen.
+  if (!SHOWS_SPLASH) return null;
   return (
     <Animated.View style={[StyleSheet.absoluteFill, styles.splash, { opacity: fade }]} onLayout={() => requestAnimationFrame(hideNativeSplash)} pointerEvents={leaving ? 'none' : 'auto'}>
       <StatusBar style="light" />

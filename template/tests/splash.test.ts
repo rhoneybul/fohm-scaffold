@@ -9,7 +9,7 @@ import { test } from 'node:test';
 
 import { sources } from '../scripts/brand-assets';
 import { BOX, markSvg } from '../src/lib/logo';
-import { BOOT_WAIT_MS, CSS_EASING, SPLASH, THROB, THROB_MS, phaseAt, splashHtml, throbAt, throbs, VIEWBOX, withSplash } from '../src/lib/splash';
+import { BOOT_WAIT_MS, CSS_EASING, SPLASH, THROB, THROB_MS, phaseAt, splashHtml, throbAt, throbs, VIEWBOX, webSplashFor, withSplash } from '../src/lib/splash';
 
 const read = (f: string) => fs.readFileSync(new URL(`../${f}`, import.meta.url), 'utf8');
 const app = JSON.parse(read('app.json')).expo;
@@ -82,4 +82,16 @@ test('the layout keeps the phone’s splash until the app’s own is drawn, and 
   assert.match(layout, /<BootSplash \/>/);
   assert.doesNotMatch(read('src/app/index.tsx'), /ActivityIndicator/);
   assert.match(read('src/components/logo-loader.tsx'), /onLayout=\{\(\) => requestAnimationFrame\(hideNativeSplash\)\}/);
+});
+
+test('on the web the launch screen is only for someone signed in, never the website', () => {
+  assert.equal(webSplashFor('/', []), false, 'a signed-out visitor on the landing page');
+  assert.equal(webSplashFor('/privacy', ['posthog_x']), false);
+  assert.equal(webSplashFor('/', ['sb-abc123-auth-token']), true, 'signed in to the app');
+  assert.equal(webSplashFor('/home', ['sb-abc123-auth-token']), true);
+  assert.equal(webSplashFor('/admin', ['sb-abc123-auth-token']), false, 'the dashboard has its own login');
+  assert.equal(webSplashFor('/admin/people', ['dashboard-auth']), true);
+  assert.equal(webSplashFor('/', ['dashboard-auth']), false, 'the dashboard’s session is not the app’s');
+  const html = splashHtml();
+  assert.match(html, /<script>[\s\S]*localStorage[\s\S]*getElementById\('splash'\)\.remove\(\)[\s\S]*<\/script>/, 'the page takes it away before any script loads');
 });
