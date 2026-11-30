@@ -282,12 +282,12 @@ test('Doppler: an app with no keys and no targets yet is missing with its fix; n
 test('Sentry and PostHog are on from day one: missing when off, the rest optional', () => {
   const items = launchScript.checkIntegrations({ app: { routes: false }, live: { health: { integrations: { sentry: null, posthog: null, billing: null } } }, vercel: null });
   for (const name of ['Errors (Sentry)', 'Analytics (PostHog)']) {
-    const i = items.find((x: Item) => x.name === name);
+    const i = byName(items, name);
     assert.equal(i.status, launchScript.MISSING, name);
     assert.equal(i.required, true, name);
     assert.match(i.fix, /Doppler/);
   }
-  const stripe = items.find((x: Item) => x.name === 'Payments (Stripe)');
+  const stripe = byName(items, 'Payments (Stripe)');
   assert.equal(stripe.status, launchScript.OFF);
   assert.equal(stripe.required, false);
 });
