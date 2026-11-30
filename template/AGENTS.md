@@ -35,7 +35,16 @@ your app is and who it is for.
    build rejected; a heavier, soft-shadowed look of its own got another
    called "vibe coded" beside Naz and Etapa.
 4. **Review after every feature**: a code review (`/code-review`) and a
-   design review of the screens, then act on them.
+   design review of the screens, then act on them. The design review is
+   `/impeccable` and `/charles-unslop` together (Robert, Nov 2026; vendored
+   in `.claude/skills/charles-unslop/`), on every change that alters how a
+   screen looks or flows, from the prototype on: render the changed screens
+   at 393×852, walk unslop's signs (`references/signs.md`) and fix the ones
+   found, inside the house style (DESIGN.md wins where they disagree: its
+   faces, palette and kit stay). Run it without stopping to wait on its
+   direction, and list in the PR the signs found and fixed, or that there
+   were none. A copy tweak or a one-property style fix skips both, and the
+   PR says why in a line.
 5. **Hand over well** (`docs/HANDOVER.md`): the owner builds on it with
    Claude Code; respect its "ask before changing" list.
 

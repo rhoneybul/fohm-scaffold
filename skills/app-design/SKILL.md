@@ -26,7 +26,7 @@ Summary of the style: [reference/house-style.md](reference/house-style.md).
    Before building a player, share cards or anything a sibling has, read theirs (the new-app skill's `reference/borrow.md`: Naz's `player.js`, `app/src/share/`, the kit in `ui.js`, Etapa's `src/theme/index.js`).
 7. **Capture** with `npx expo export --platform web && npm run screens` at 393×852, and with Playwright at 412×915; fail on any page error.
    The landing page's Inside the app is those screenshots of the app's own key screens with its real content in them (`APP.screens`, `public/landing/`): one a visitor would recognise as this app, never a template screen or an empty state; with none it shows no screens, and the launch check stays missing.
-8. **Get a fresh review** before the owner sees anything: the `impeccable-finish-reviewer` agent, or `/impeccable`'s finish review, against the prototype, the references, the contract, the house style and the checklist. [reference/review.md](reference/review.md).
+8. **Get a fresh review** before the owner sees anything: the `impeccable-finish-reviewer` agent, or `/impeccable`'s finish review, against the prototype, the references, the contract, the house style and the checklist, with `/charles-unslop`'s audit of AI tells (the app's `.claude/skills/charles-unslop/`). [reference/review.md](reference/review.md).
 9. **Fix, re-capture, re-check.** Update `DESIGN.md` only for a real change to the system.
 
 ## The checklist before every preview
@@ -44,6 +44,7 @@ Summary of the style: [reference/house-style.md](reference/house-style.md).
 
 ## When it changes
 
-- A copy tweak or a one-property style fix skips the `/impeccable` pass; the PR says why in a line.
+- Every change that alters how a screen looks or flows gets `/impeccable` and `/charles-unslop` together, as its design review: unslop's signs walked on the rendered screens and the ones found fixed inside the house style, which wins where they disagree; the PR lists them.
+- A copy tweak or a one-property style fix skips both; the PR says why in a line.
 - A new screen or flow gets `shape`; a real rework gets `critique` and `polish`.
 - The brand comes from the owner's own artwork in `assets/brand/`: traced, never redrawn by hand; without artwork, from the logo round ([reference/logo.md](reference/logo.md)).
