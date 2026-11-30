@@ -209,7 +209,7 @@ test('doppler: an app key the Vercel team already gives the app is left there, n
   let result: { names: string[] } | undefined;
   const out = await printed(async () => { result = await setup.doppler(DOPPLER_ARGS); });
   const write = calls.find((c) => c.url.endsWith('/v3/configs/config/secrets'))!;
-  assert.deepEqual(write.body.secrets, { SLACK_WEBHOOK_URL: '${shared.prd.SLACK_WEBHOOK_URL}' }, 'the AI key isn’t named empty');
+  assert.deepEqual((write.body as { secrets: unknown }).secrets, { SLACK_WEBHOOK_URL: '${shared.prd.SLACK_WEBHOOK_URL}' }, 'the AI key isn’t named empty');
   assert.ok(!calls.some((c) => c.method === 'PATCH'), 'nor unlinked from the team');
   assert.ok(!result!.names.includes('ANTHROPIC_API_KEY'));
   assert.match(out, /ANTHROPIC_API_KEY: left on the Vercel team/);
