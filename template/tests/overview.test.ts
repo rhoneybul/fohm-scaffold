@@ -73,3 +73,12 @@ test('People’s filters', () => {
   assert.deepEqual(ids('quiet'), ['given', 'quiet']);
   assert.equal(lastActive(db.users[2], db), days(3));
 });
+
+test('the funnel’s first-thing line names no kind of content, so it holds in every app', () => {
+  const step = overview(EMPTY_DB).funnel.find((f) => f.label === 'Did a first thing');
+  assert.equal(step?.line, 'Anything that shows in Activity');
+});
+
+test('with nobody signed up, every week of sign-ups is empty (the Overview shows a line instead of bars)', () => {
+  assert.ok(overview(EMPTY_DB).signUpsByWeek.every((w) => !w.count));
+});

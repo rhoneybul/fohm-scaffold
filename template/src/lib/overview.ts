@@ -87,7 +87,7 @@ export function overview(db: DB, now = new Date()): Overview {
     versions: [...versions].map(([label, count]) => ({ label, count })).sort((a, b) => newerFirst(a.label, b.label)),
     funnel: [
       { label: 'Signed up', count: members.length },
-      { label: 'Did a first thing', count: acted, line: 'Anything in Activity: a message, a check-in, a save, a round' },
+      { label: 'Did a first thing', count: acted, line: 'Anything that shows in Activity' },
       { label: 'Paying', count: paying, line: 'Pro through Stripe now' },
     ],
     paying,
