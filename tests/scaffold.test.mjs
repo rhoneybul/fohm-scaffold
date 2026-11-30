@@ -273,7 +273,7 @@ test('TestFlight from a session: the Expo Publish workflow, the release script, 
 test('a new app gets the GitHub machinery Naz and Etapa run on', () => {
   const dir = path.join(tmp(), 'gh');
   newApp({ name: 'Git Hub' }, { dir, git: false, install: false });
-  for (const f of ['.github/workflows/test.yml', '.github/workflows/smoke.yml', '.eas/workflows/publish.yml', 'scripts/release.ts', '.github/workflows/setup.yml', 'scripts/setup-app.mjs', '.github/rulesets/main-rebase-only.json', '.github/dependabot.yml', '.github/pull_request_template.md', '.claude/skills/get-it-home/SKILL.md', '.claude/skills/charles-unslop/SKILL.md', '.claude/skills/charles-color-analysis/SKILL.md', '.claude/skills/charles-unreasonable-craft/SKILL.md', '.claude/skills/charles-hero-mockups/SKILL.md', 'docs/branch-protection.md'])
+  for (const f of ['.github/workflows/test.yml', '.github/workflows/smoke.yml', '.eas/workflows/publish.yml', 'scripts/release.ts', '.github/workflows/setup.yml', 'scripts/setup-app.mjs', '.github/rulesets/main-rebase-only.json', '.github/dependabot.yml', '.github/pull_request_template.md', '.claude/skills/get-it-home/SKILL.md', '.claude/skills/charles-unslop/SKILL.md', '.claude/skills/charles-color-analysis/SKILL.md', '.claude/skills/charles-unreasonable-craft/SKILL.md', 'docs/branch-protection.md'])
     assert.ok(fs.existsSync(path.join(dir, f)), `${f} comes with every app`);
   const ruleset = JSON.parse(fs.readFileSync(path.join(dir, '.github/rulesets/main-rebase-only.json'), 'utf8'));
   const checks = ruleset.rules.find((r) => r.type === 'required_status_checks').parameters.required_status_checks.map((c) => c.context);

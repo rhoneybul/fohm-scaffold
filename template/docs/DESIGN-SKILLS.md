@@ -73,8 +73,10 @@ For particular jobs:
   only when the owner asks for a showpiece, such as a landing page that has
   to wow. Never for routine app screens: its exploration goes outside the
   house style. It runs at maximum effort, so say so before starting.
-- **A landing page's hero: `charles-hero-mockups`** (kept here too, from the
-  same repository), as the agent rules say, when an OpenAI key is to hand.
+- **The landing page** is drawn as a web page, never a generated image
+  (Robert, Nov 2026): `charles-unreasonable-craft`'s breadth before depth and a
+  poster-like cover from the strongest photo, then unslop, colour analysis and
+  `charles-polish`, as the agent rules say.
 - **Store screenshots: `charles-store-screenshots`** when making or redoing
   the App Store and Google Play set, or critiquing it. Use it for the concept,
   the hook and the critique; the set is still built from real captures of the
