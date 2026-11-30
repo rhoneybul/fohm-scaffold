@@ -14,6 +14,7 @@ import {
   HELLO,
   answerProperties,
   dotsAt,
+  endOf,
   moreLine,
   offered,
   positionOf,
@@ -185,7 +186,7 @@ export default function Onboarding() {
       // An app with programs starts one here from the answers, and opens it building (Strawberry Fields' startBuild).
       await saveOnboarding(done);
       await dropWaiting();
-      router.replace((FLOW.end ?? '/home') as any);
+      router.replace(endOf(FLOW, now) as any);
     } catch (e: any) {
       flow.finished = false;
       setError(e?.message ?? 'That didn’t work. Try again.');

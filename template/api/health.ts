@@ -7,6 +7,7 @@
 import { posthogConfig } from './_lib/analytics.js';
 import { authConfig } from './_lib/auth.js';
 import { dbConfigured, handle, sql } from './_lib/db.js';
+import { currentFlags } from './_lib/flags.js';
 import { mapsPublicConfig } from './_lib/maps.js';
 import { emailConfigured } from './_lib/notify.js';
 import { slackConfigured } from './_lib/slack.js';
@@ -44,6 +45,7 @@ export const GET = handle(async () => {
   }
   const auth = authConfig(); // { url, key }, both public by design, or null
   const signIn = auth ? await providersOn() : { google: false, apple: false };
+  const flags = await currentFlags(); // the PostHog feature flags (docs/FLAGS.md): each on or off, all off without POSTHOG_KEY
   return Response.json({
     db,
     migration,
@@ -61,6 +63,7 @@ export const GET = handle(async () => {
       maps: mapsPublicConfig(), // Mapbox's public token, restricted to the site's URL: the map draws in the member's browser or app with it
       slack: slackConfigured(), // the team's Slack pings (docs/SLACK.md): whether a webhook is set, never its URL
       push: true, // Expo's push service needs no key; devices register from the iOS and Android apps
+      flags, // the feature flags the team flips in PostHog without a deploy, where the app reads them
     },
   });
 });

@@ -46,8 +46,10 @@ export interface Integrations {
   tapp: { authToken: string; tappToken: string } | null;
   /** Maps (Mapbox): the public token the route map draws with (docs/ROUTES.md). */
   maps: { token: string } | null;
+  /** The feature flags the team flips in PostHog, by the name the code uses (FLAGS in api/_lib/flags.ts, docs/FLAGS.md); a flag not here is off (flagOn in src/lib/flags.ts). */
+  flags: Record<string, boolean>;
 }
-export const NO_INTEGRATIONS: Integrations = { billing: null, posthog: null, sentry: null, email: false, ai: false, google: false, apple: false, push: false, slack: false, tapp: null, maps: null };
+export const NO_INTEGRATIONS: Integrations = { billing: null, posthog: null, sentry: null, email: false, ai: false, google: false, apple: false, push: false, slack: false, tapp: null, maps: null, flags: {} };
 
 /** The private Storage bucket for members' and coaches' videos, photos and voice notes. */
 export const MEDIA_BUCKET = 'member-media';
@@ -311,7 +313,7 @@ export async function connect(side: Side = pageSide()): Promise<Backend> {
       return apiBackend(
         // In the apps the session is kept in AsyncStorage; on the web, in the browser's storage, the dashboard's under its own key.
         createClient(health.auth.url, health.auth.key, { auth: { persistSession: true, detectSessionInUrl: isWeb, storage: isWeb ? undefined : AsyncStorage, storageKey: sessionKey(side) } }),
-        { ...NO_INTEGRATIONS, ...health.integrations },
+        { ...NO_INTEGRATIONS, ...health.integrations, flags: { ...health.integrations?.flags } },
         side,
       );
   } catch {

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import { onboardingAnswers, onboardingLine } from '../src/lib/activity';
-import { SEARCH_SHOWN, answerProperties, asksAtOpen, dotsAt, freshWaiting, mergedRecord, moreLine, offered, positionOf, searched, skipProperties, stepAfter, stepBefore, stepById, stepsFor, toggled, typedDate, WAITING_HOURS, type Answers } from '../src/lib/onboarding';
+import { SEARCH_SHOWN, answerProperties, asksAtOpen, dotsAt, endOf, freshWaiting, mergedRecord, moreLine, offered, positionOf, searched, skipProperties, stepAfter, stepBefore, stepById, stepsFor, toggled, typedDate, WAITING_HOURS, type Answers } from '../src/lib/onboarding';
 import { ASSESSMENT, HOW_THEY_LEFT, LEVELS, ONBOARDING, assess, levelById, weekTime } from '../src/lib/progression';
 
 const ids = (a: Answers) => stepsFor(ONBOARDING, a).map((s) => s.id);
@@ -132,4 +132,13 @@ test('sign-up with answers waiting says where they start once they’re in', () 
   const answers = Object.fromEntries(ASSESSMENT.map((q) => [q.id, q.answers[0].label]));
   assert.ok(ONBOARDING.signUpLine!(answers).includes(LEVELS[0].title));
   assert.ok(ONBOARDING.signUpLine!({}).includes(LEVELS[0].title));
+});
+
+test('the end leads where the app says: a path, one worked out from the answers, or home', () => {
+  assert.equal(endOf({}, {}), '/home');
+  assert.equal(endOf({ end: '/program' }, {}), '/program');
+  const byAnswer = { end: (a: Answers) => (a.level === 'test' ? '/level-test' : '/home') };
+  assert.equal(endOf(byAnswer, { level: 'test' }), '/level-test');
+  assert.equal(endOf(byAnswer, { level: 'b1' }), '/home');
+  assert.match(endOf(ONBOARDING, {}), /^\//, 'the template’s own end is a path');
 });
