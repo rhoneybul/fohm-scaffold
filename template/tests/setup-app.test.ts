@@ -196,6 +196,31 @@ test('doppler: an account\'s key is never referenced into the app, one already t
   assert.ok(!calls.some(readsValues));
 });
 
+test('doppler: an app key the Vercel team already gives the app is left there, never named empty, unlinked or synced over', async () => {
+  const calls = fake([
+    ['POST /v3/projects', { project: { slug: 'trail' } }],
+    ['GET names?project=shared', { names: ['SLACK_WEBHOOK_URL'] }],
+    ['GET names?project=trail', { names: [] }],
+    ['POST /v3/configs/config/secrets', {}],
+    ['GET /v3/integrations', { integrations: [INTEGRATION] }],
+    ['GET /v1/env', { data: [{ id: 'e9', key: 'ANTHROPIC_API_KEY', projectId: ['prj1'] }] }],
+    ['POST /v3/configs/config/syncs', { sync: { slug: 's1' } }],
+  ]);
+  let result: { names: string[] } | undefined;
+  const out = await printed(async () => { result = await setup.doppler(DOPPLER_ARGS); });
+  const write = calls.find((c) => c.url.endsWith('/v3/configs/config/secrets'))!;
+  assert.deepEqual(write.body.secrets, { SLACK_WEBHOOK_URL: '${shared.prd.SLACK_WEBHOOK_URL}' }, 'the AI key isn’t named empty');
+  assert.ok(!calls.some((c) => c.method === 'PATCH'), 'nor unlinked from the team');
+  assert.ok(!result!.names.includes('ANTHROPIC_API_KEY'));
+  assert.match(out, /ANTHROPIC_API_KEY: left on the Vercel team/);
+});
+
+test('doppler: a plan with no syncs left says what to do', () => {
+  const hint = setup.hintFor('doppler', 'POST https://api.doppler.com/v3/configs/config/syncs → 400 {"messages":["Your workplace has reached its limit of 5 config syncs."],"data":{"code":"limitError"}}');
+  assert.match(hint, /Team plan/);
+  assert.match(hint, /delete a sync/);
+});
+
 test('doppler: a second run changes nothing', async () => {
   const calls = fake([
     ['GET /v3/projects/project', { project: { slug: 'trail' } }],

@@ -264,6 +264,8 @@ export function hintFor(step, message) {
     return 'SUPABASE_ACCESS_TOKEN must be a personal access token (it starts sbp_): supabase.com → Account → Access tokens. A project\'s anon, service role or publishable key won\'t do.';
   if (step === 'vercel' && /→ 403 /.test(message))
     return 'VERCEL_TOKEN must be scoped to the team that owns the project (or Full Account): vercel.com → Account settings → Tokens.';
+  if (step === 'doppler' && /limitError|limit of \d+ config syncs/.test(message))
+    return 'Doppler\'s plan has no syncs left (the free plan has 5, one per Vercel project): Doppler → Settings → Billing → the Team plan, or delete a sync no app needs (Integrations → Vercel → the sync → Delete). Then run Set up app again: until then the app\'s keys don\'t reach Vercel.';
   if (step === 'doppler' && /→ 401 |→ 403 /.test(message))
     return 'DOPPLER_TOKEN must be a personal token (it starts dp.pt.): Doppler → the account → Tokens. A service token reaches one config only.';
   if (step === 'expo' && /→ 401 |Unauthorized|not authorized/i.test(message))
@@ -339,6 +341,9 @@ export async function doppler({ token, project, sharedProject = 'shared', appSec
     return [];
   });
   const has = new Set(await dopplerNames({ token, project }));
+  // A key the Vercel team already gives the app (its AI key, say) has a value there and none in Doppler yet:
+  // naming it empty here would unlink the team's and sync the empty one over it. It stays the team's until it's typed into Doppler.
+  const fromTeam = vercelToken && vercelId && appSecrets.some((n) => !has.has(n)) ? await linkedTeamNames({ token: vercelToken, team: vercelTeam, projectId: vercelId }) : [];
   // An account's key (Supabase's, Vercel's) is for setting apps up, never for an app's runtime: it isn't
   // referenced, and one already in the app's config is taken out before the sync could copy it into Vercel.
   for (const name of [...has].filter(isSetupKey)) {
@@ -347,7 +352,11 @@ export async function doppler({ token, project, sharedProject = 'shared', appSec
     log(`  ${name}: taken out (an account's key, never synced into an app)`);
   }
   const missing = {};
-  for (const name of appSecrets) if (!has.has(name)) missing[name] = '';
+  for (const name of appSecrets) {
+    if (has.has(name)) continue;
+    if (fromTeam.includes(name)) log(`  ${name}: left on the Vercel team's shared variable, which has its value; type it into ${project}/${DOPPLER_CONFIG} and run Set up app again to move it`);
+    else missing[name] = '';
+  }
   for (const name of shared) if (!has.has(name) && !(name in missing) && !isSetupKey(name)) missing[name] = sharedReference(sharedProject, name);
   if (Object.keys(missing).length) {
     await dopplerWrite({ token, project, secrets: missing });
@@ -390,6 +399,16 @@ export async function doppler({ token, project, sharedProject = 'shared', appSec
 }
 
 /** Unlinks the Vercel team's shared variables of these names from the project, so a Doppler sync doesn't clash with them. */
+/** The Vercel team's shared variables linked to this project, by name (none when the token can't list them). */
+export async function linkedTeamNames({ token, team, projectId }) {
+  const q = team ? `?teamId=${team}` : '';
+  const { data = [] } = (await api(`${VC}/v1/env${q}`, { token }).catch((e) => {
+    if (!/→ 403 /.test(e.message)) throw e;
+    return { data: [] };
+  })) ?? {};
+  return data.filter((v) => (v.projectId ?? []).includes(projectId)).map((v) => v.key);
+}
+
 export async function unlinkShared({ token, team, projectId, names }) {
   const q = team ? `?teamId=${team}` : '';
   const { data = [] } = (await api(`${VC}/v1/env${q}`, { token }).catch((e) => {
