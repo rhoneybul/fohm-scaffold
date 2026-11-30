@@ -48,4 +48,5 @@ Summary of the style: [reference/house-style.md](reference/house-style.md).
 - Every change that touches colour (a token, the scheme, a screen's colours, a new screen) gets `/charles-color-analysis`: the screens rendered and measured by route (APP for the app and the dashboard, LANDING for the landing, onboarding and the paywall), fixes as exact OKLCH and hex confirmed with `contrast` or `palette`, the findings and their numbers in the PR. The house's fixed parts (the ink, the structure) stay; the skill sets the measurements.
 - A copy tweak or a one-property style fix skips both; the PR says why in a line.
 - A new screen or flow gets `shape`; a real rework gets `critique` and `polish`.
+- The other vendored design skills (the app's `docs/DESIGN-SKILLS.md` says what each does): `charles-ux-animation` for any motion or interaction, `charles-polish` before step 8's review, `charles-store-screenshots` for the store set; `charles-print-design` only when the owner asks.
 - The brand comes from the owner's own artwork in `assets/brand/`: traced, never redrawn by hand; without artwork, from the logo round ([reference/logo.md](reference/logo.md)).
