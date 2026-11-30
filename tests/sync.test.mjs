@@ -32,6 +32,13 @@ test('each app gets the shared keys and its own, prefix off, its own winning; ne
   assert.deepEqual(trail.vercel, TARGETS.vercel);
 });
 
+test('an app takes only the shared keys it lists, or none, so a live service\'s own values are never overwritten', () => {
+  const apps = { LIVE__SYNC: JSON.stringify({ railway: [{ project: 'p', environment: 'e', service: 's' }], shared: ['SLACK_WEBHOOK_URL'] }), LIVE__PARTNER_KEY: 'pk', NONE__SYNC: JSON.stringify({ railway: [], shared: [] }), NONE__X: 'x' };
+  const [live, none] = plan({ shared: SHARED, apps });
+  assert.deepEqual(live.server, { SLACK_WEBHOOK_URL: 'https://hooks/shared', PARTNER_KEY: 'pk' });
+  assert.deepEqual(none.server, { X: 'x' });
+});
+
 test('a build (Expo) gets only its EXPO_PUBLIC_ keys and the names listed; GitHub only the names listed', () => {
   const trail = plan({ shared: SHARED, apps: APPS, only: ['trail'] })[0];
   assert.deepEqual(trail.expo, { app: '@acme/trail', values: { EXPO_PUBLIC_MAP_TOKEN: 'pk.trail', SENTRY_AUTH_TOKEN: 'sntrys_trail' } });
