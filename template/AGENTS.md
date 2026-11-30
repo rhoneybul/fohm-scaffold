@@ -57,6 +57,7 @@ your app is and who it is for.
    paywall), fixes as exact OKLCH and hex confirmed with `contrast` or
    `palette`, and its verdict and numbers in the PR. A copy tweak or a
    one-property style fix skips these, and the PR says why in a line.
+   `docs/DESIGN-SKILLS.md` says what each of the vendored design skills (`charles-*`) does and which one a change uses: unslop and colour analysis as above, UX and animation for motion, polish as the last pass, store screenshots for the store set, unreasonable craft and print only where the rules or the owner ask.
 5. **Hand over well** (`docs/HANDOVER.md`): the owner builds on it with
    Claude Code; respect its "ask before changing" list.
 
