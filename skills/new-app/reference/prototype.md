@@ -30,7 +30,7 @@ So the logo round (the app-design skill's `reference/logo.md`) runs here, once t
 
 - From the app builder with a mark the owner picked in its logo round (the brief's *The look I approved*; in an app already made, `docs/PROTOTYPE.md` and `src/lib/logo.ts`), that mark is the logo: no round, no new concepts, and it's drawn on every artboard as it is. The owner approved the builder's prototype with it, so a different mark here is a different app from the one they chose. Refine it only when they ask.
 - With the owner's artwork, it's traced: one option, theirs, and the other options are only the lockups (the mark beside the name, the name under it) and the icon's ground.
-- Without it, three or four concepts, each a different idea about the product (a place, a motion, a letterform, an object), on the 512 grid, in the picked scheme's ink and accent; the `logo-designer` skill if it's there.
+- Without it, three or four concepts, each a different idea about the product (a place, a motion, a letterform, an object), on the 512 grid, in the picked scheme's ink and accent, held to `/charles-unreasonable-craft` (breadth first past the obvious mark, rendered side by side, one fresh critic's round: the app-design skill's `reference/logo.md`).
 - Each concept on one sheet at 1024, 180, 58 and 29 px and a 32 px favicon, on light and dark, judged at 29 px first: `npx tsx scripts/brand-assets.ts --sheet concepts.png concepts/*.svg` in a scaffold's `template/`, or drawn on the canvas.
 - Shown on a decision page (an Artifact) beside the colour schemes, with each concept's idea in a line and the one you'd pick; the owner picks one or asks for another round.
 - The one they pick is refined once more (fewer, thicker strokes for 29 px; centred by weight), and kept as SVG with the brief: the mark alone, the lockup, and the app icon on the scheme's ink.
@@ -59,7 +59,7 @@ Lay the canvas out in rows, each under a title note:
 
 - **The member, in the app**: one artboard a screen at 390×844, left to right in the order a member meets them, joined by links so Play walks the whole journey. The first is `Main.dc.html`, marked `is_interactive`, so `<link>#play-Main` taps through from the first screen to a week in.
 - **The owner, in the dashboard**: People with what needs them on top, a member's page, Overview, and Needs you, as pages 1280 wide (`expand: fill`).
-- **The landing page** as a page 1280 wide, led by a photo.
+- **The landing page** as a page 1280 wide, its first screen a hero made with `/charles-hero-mockups` (the template's `.claude/skills/charles-hero-mockups/`): one poster subject from the app's world big enough to leave the frame, under a named light, on a material field, the headline tied to it, the app's own words in the interface and the scheme's accent as its one bold colour, rendered with OpenAI's image model when an OpenAI key is in the session's environment, checked and fixed by its `check` and `fix`, and the best of its five shown; without a key, a photo leads, as the app builder's does (its hero is off until `PORTFOLIO_SITE_WEB__OPENAI_API_KEY` is set). Never a real person or another company's mark.
 - **The brand**: the concepts as they were shown, the chosen mark refined, the lockup, the app icon on a home screen and the launch screen.
 - **A brief note**: what the app is, the decisions taken, and the open questions.
 

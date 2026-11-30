@@ -16,10 +16,12 @@ Refine it only when the owner asks, and show them the refined one beside theirs 
 - Pick the colours from it for `src/lib/theme.ts`, keeping the accent at 4.5:1 on white.
 - Then render everything from it, as below.
 
-## Without it: three or four concepts
+## Without it: concepts, held to `/charles-unreasonable-craft`
 
-- Use the `logo-designer` skill if it's available; its method, with these rules on top.
-- Draw 3 or 4 concepts, each a different idea (a place, a motion, a letterform, an object), in the house palette: ink `#1C1F1D`, paper `#F7F5F0` and the app's one accent.
+Every logo is designed with `/charles-unreasonable-craft` (Robert, Nov 2026; the app's `.claude/skills/charles-unreasonable-craft/`, and fohm-scaffold's own before an app exists): the bar is an Apple Design Award for the icon on a home screen, and anything short of it is said so.
+
+- Breadth first: write the options on each axis (the concept, the letterform or symbol, the geometry, the weight), name the obvious choice for this kind of app (a wave for surf, a speech bubble for languages, a mountain triangle for ski) so you can go past it, and include at least one creative risk.
+- Draw four concepts, each a different idea (a place, a motion, a letterform, an object), in the house palette: ink `#1C1F1D`, paper `#F7F5F0` and the app's one accent.
 - Draw on a grid: a 512 viewBox, shapes on whole units, strokes of one or two weights, round or miter joins chosen once.
 - Make it about the product, not the name, so it survives a rename.
 
@@ -30,10 +32,12 @@ Refine it only when the owner asks, and show them the refined one beside theirs 
 - Judge legibility at 29 px first (the Settings icon size): a concept that turns to a smudge there is out, however good it looks at 1024.
 - Then the favicon at 32 px on both grounds, then the home screen at 180.
 - Check it on dark: a mark in ink disappears on a dark ground unless its icon carries its own ground.
+- Measure, don't eyeball: render the sheet at full resolution and check optical centring and stroke weights at each size (the skill's `references/verification.md`).
+- Then one round from a fresh critic with no stake (a new agent given the sheet and the brief, not your opinion), scoring each concept harshly by the skill's `references/critique.md`; fix what it finds, biggest first, and render again. More rounds only if the owner asks.
 
 ## Show them on a decision page
 
-Publish an Artifact with the sheet, each concept's idea in a line, and the one you'd pick.
+Publish an Artifact with the sheet, each concept's idea in a line, the critic's scores, and the one you'd pick and why.
 The owner picks one or asks for another round.
 
 ## Refine the chosen one at least once more

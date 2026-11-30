@@ -43,7 +43,13 @@ your app is and who it is for.
    found, inside the house style (DESIGN.md wins where they disagree: its
    faces, palette and kit stay). Run it without stopping to wait on its
    direction, and list in the PR the signs found and fixed, or that there
-   were none. Every change that touches colour (a token, the scheme, a
+   were none. A logo, a new mark or a change to one is designed with
+   `/charles-unreasonable-craft` (`.claude/skills/charles-unreasonable-craft/`:
+   breadth first past the obvious mark, rendered side by side at 29 px to
+   1024, one fresh critic's round, the owner picking on a decision page), and
+   a landing page's hero with `/charles-hero-mockups`
+   (`.claude/skills/charles-hero-mockups/`, when an OpenAI key is to hand).
+   Every change that touches colour (a token, the scheme, a
    screen's colours, a new screen) is measured with `/charles-color-analysis`
    too (`.claude/skills/charles-color-analysis/`), from choosing the scheme
    on: the screens rendered and run through `scripts/color.py` by route (APP
