@@ -43,8 +43,14 @@ your app is and who it is for.
    found, inside the house style (DESIGN.md wins where they disagree: its
    faces, palette and kit stay). Run it without stopping to wait on its
    direction, and list in the PR the signs found and fixed, or that there
-   were none. A copy tweak or a one-property style fix skips both, and the
-   PR says why in a line.
+   were none. Every change that touches colour (a token, the scheme, a
+   screen's colours, a new screen) is measured with `/charles-color-analysis`
+   too (`.claude/skills/charles-color-analysis/`), from choosing the scheme
+   on: the screens rendered and run through `scripts/color.py` by route (APP
+   for the app and the dashboard, LANDING for the landing, onboarding and the
+   paywall), fixes as exact OKLCH and hex confirmed with `contrast` or
+   `palette`, and its verdict and numbers in the PR. A copy tweak or a
+   one-property style fix skips these, and the PR says why in a line.
 5. **Hand over well** (`docs/HANDOVER.md`): the owner builds on it with
    Claude Code; respect its "ask before changing" list.
 
