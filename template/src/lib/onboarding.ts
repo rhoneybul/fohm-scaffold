@@ -117,8 +117,8 @@ export interface Onboarding {
   /** The why step's rows for these answers, its footnote and its safety line. */
   why(answers: Answers): { rows: WhyRow[]; footnote: string; note?: string };
   ready(answers: Answers): ReadyCard;
-  /** Where the end's action goes once the answers are saved (default /home). An app with programs starts one from the answers instead (Strawberry Fields' src/app/onboarding.tsx). */
-  end?: string;
+  /** Where the end's action goes once the answers are saved (default /home), or worked out from the answers (Aulo: a member who chose to take the level test goes there; endOf). An app with programs starts one from the answers instead (Strawberry Fields' src/app/onboarding.tsx). */
+  end?: string | ((answers: Answers) => string);
   /** The line under Create your account when answers wait for one: what starts once they're in, named from the answers. */
   signUpLine?(answers: Answers): string;
   /** Where a member here for none of the training goes once the questions it needs are answered (null: on to the end). */
@@ -126,6 +126,9 @@ export interface Onboarding {
   /** What the answers set on the account besides themselves (the level they place a member at, their goal), saved with each answer. */
   profile?(answers: Answers): { level?: string; assessment?: Record<string, string>; goal?: string };
 }
+
+/** Where the end leads for these answers: `end` as given, worked out from the answers, or /home. */
+export const endOf = (flow: Pick<Onboarding, 'end'>, answers: Answers): string => (typeof flow.end === 'function' ? flow.end(answers) : flow.end) || '/home';
 
 export const HELLO = 'hello';
 export const READY = 'ready';
