@@ -27,6 +27,12 @@ Without Doppler, the Vercel team's shared variables are the fallback ([accounts.
 - Never asks for a value, and never types one: the person types each into Doppler's dashboard.
 - Gives the person the link to the app's config: `https://dashboard.doppler.com/workplace/<workplace slug from GET /v3/me>/projects/<project>/configs/prd`.
 
+### What went wrong before (Aulo, Nov 2026)
+
+- **A token that didn't work skipped the whole step**, so the app shipped with no Doppler project or sync, and the keys the person then typed into Doppler never reached Vercel. The new-app skill now treats a skipped or failed `doppler` step as a stop: ask for a personal token with `request_credential` and run it again.
+- **The free plan has 5 config syncs**, one per Vercel project, and a sixth fails with `limitError`. Set up app's hint says so: the Team plan, or delete a sync no app needs. Say it to the person at once; don't leave the app without its sync.
+- **A key the Vercel team already gives the app** (Aulo's `ANTHROPIC_API_KEY` was a team shared variable) used to be named empty in Doppler, unlinked from the team and synced over with nothing, which would have switched the app's AI off. Set up app now leaves such a key on the team's variable and says so; type it into the app's Doppler config, then run Set up app again to move it.
+
 ## What is the person's
 
 Once for the business, not once an app:
