@@ -6,6 +6,7 @@ import { Lockup } from '@/components/logo-loader';
 import { SignInWith } from '@/components/sign-in-with';
 import { Body, Button, Display, ErrorText, Field, Note, Small, Screen, TextLink } from '@/components/ui';
 import { readWaiting } from '@/lib/onboardingKept';
+import { reportCaught } from '@/lib/sentry';
 import { ONBOARDING } from '@/lib/progression';
 import { useStore } from '@/lib/store';
 import { S } from '@/lib/theme';
@@ -43,6 +44,7 @@ export default function SignIn() {
       }
       router.replace('/');
     } catch (e: any) {
+      reportCaught(e, needsProfile ? 'finish-profile' : mode === 'in' ? 'sign-in' : 'sign-up');
       setError(e?.message ?? 'Something went wrong. Try again.');
     } finally {
       setBusy(false);

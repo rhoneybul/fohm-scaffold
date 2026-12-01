@@ -22,5 +22,15 @@ export const pageSide = (): Side => (typeof document !== 'undefined' && typeof w
 /** Where each side keeps its session in the browser, so signing in to one never signs in to the other. */
 export const sessionKey = (side: Side) => (side === 'dashboard' ? 'dashboard-auth' : undefined);
 
+/**
+ * The session's storage key, left out where the side has none so Supabase uses its own
+ * (`sb-<ref>-auth-token`). An explicit `storageKey: undefined` overrides that default, and
+ * the iOS app then saves the session under a null key: "Invalid key - must be a string".
+ */
+export const storageKeyOf = (side: Side): { storageKey?: string } => {
+  const key = sessionKey(side);
+  return key ? { storageKey: key } : {};
+};
+
 /** The header naming the dashboard's side; the app sends none. */
 export const sideHeaders = (side: Side): Record<string, string> => (side === 'dashboard' ? { [SIDE_HEADER]: side } : {});

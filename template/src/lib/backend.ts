@@ -6,7 +6,7 @@ import { Platform } from 'react-native';
 
 import { apiBase, demoAllowed, isWeb } from './config';
 import { mediaBody, type PickedMedia } from './media';
-import { pageSide, sessionKey, sideHeaders, type Side } from './side';
+import { pageSide, sideHeaders, storageKeyOf, type Side } from './side';
 import type { HeldLink } from './tappLink';
 import type { LngLat, Profile, Snapped } from './routes';
 import { EMPTY_DB, newId, type AiChat, type DB, type Role, type User } from './types';
@@ -324,7 +324,7 @@ export async function connect(side: Side = pageSide(), { tries = 3, wait = (ms: 
     if (health?.db === 'ok' && health.auth)
       return apiBackend(
         // In the apps the session is kept in AsyncStorage; on the web, in the browser's storage, the dashboard's under its own key.
-        createClient(health.auth.url, health.auth.key, { auth: { persistSession: true, detectSessionInUrl: isWeb, storage: isWeb ? undefined : AsyncStorage, storageKey: sessionKey(side) } }),
+        createClient(health.auth.url, health.auth.key, { auth: { persistSession: true, detectSessionInUrl: isWeb, storage: isWeb ? undefined : AsyncStorage, ...storageKeyOf(side) } }),
         { ...NO_INTEGRATIONS, ...health.integrations, flags: { ...health.integrations?.flags } },
         side,
       );
