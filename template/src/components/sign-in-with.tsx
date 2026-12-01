@@ -2,17 +2,22 @@ import { Platform, View } from 'react-native';
 import { useState } from 'react';
 
 import { BrandMark } from '@/components/brand-mark';
-import { BUTTON_HEIGHT, Button, Small } from '@/components/ui';
+import { Button, Small } from '@/components/ui';
 import { APP } from '@/lib/brand';
-import { AppleButton, nativeSignInModules } from '@/lib/nativeSignIn';
+import { nativeSignInModules } from '@/lib/nativeSignIn';
+import { reportCaught } from '@/lib/sentry';
 import { signInMethods } from '@/lib/signInWith';
 import { useStore } from '@/lib/store';
-import { S } from '@/lib/theme';
+import { C, S } from '@/lib/theme';
+
+/** Both marks at one size, so the two buttons read as a pair. */
+const MARK = 20;
 
 /**
  * Sign in with Apple, then Continue with Google (with Google's G), over the email form
- * (docs/SIGN-IN.md): each only where it works on this platform and build,
- * from what /api/health says is on. Nothing shows when neither does.
+ * (docs/SIGN-IN.md), drawn alike: the kit's outlined button with each brand's mark at one
+ * size (Apple's HIG allows an outlined button with the Apple logo). Each only where it works
+ * on this platform and build, from what /api/health says is on. Nothing shows when neither does.
  */
 export function SignInWith({ onSignedIn, onError }: { onSignedIn: () => void; onError: (message: string | null) => void }) {
   const { integrations, signInWith } = useStore();
@@ -28,6 +33,7 @@ export function SignInWith({ onSignedIn, onError }: { onSignedIn: () => void; on
       const outcome = await signInWith(provider);
       if (outcome === 'signed-in') onSignedIn();
     } catch (e: any) {
+      reportCaught(e, `sign-in-with-${provider}`);
       onError(e?.message ?? `${provider === 'apple' ? 'Apple' : 'Google'} sign-in didn’t work. Try again.`);
     } finally {
       setBusy(null);
@@ -36,13 +42,16 @@ export function SignInWith({ onSignedIn, onError }: { onSignedIn: () => void; on
 
   return (
     <View style={{ gap: S.md }}>
-      {methods.map((m) =>
-        m === 'apple' ? (
-          <AppleButton key={m} onPress={() => go('apple')} height={BUTTON_HEIGHT} radius={BUTTON_HEIGHT / 2} />
-        ) : (
-          <Button key={m} label="Continue with Google" kind="secondary" mark={<BrandMark brand="google" size={18} />} busy={busy === 'google'} onPress={() => go('google')} />
-        ),
-      )}
+      {methods.map((m) => (
+        <Button
+          key={m}
+          label={m === 'apple' ? 'Continue with Apple' : 'Continue with Google'}
+          kind="secondary"
+          mark={<BrandMark brand={m} size={MARK} color={m === 'apple' ? C.ink : undefined} />}
+          busy={busy === m}
+          onPress={() => go(m)}
+        />
+      ))}
       <Small style={{ textAlign: 'center' }}>or with your email</Small>
     </View>
   );

@@ -48,3 +48,14 @@ export function captureException(error: unknown, extra: Record<string, unknown> 
   const body = [JSON.stringify({ event_id: id, sent_at: new Date().toISOString(), dsn: target.dsn }), JSON.stringify({ type: 'event' }), JSON.stringify(event)].join('\n');
   fetch(target.url, { method: 'POST', headers: { 'content-type': 'text/plain' }, body }).catch(() => {});
 }
+
+/**
+ * Reports an error a screen caught and showed, unless it's the person's own (a wrong
+ * password, an email already taken: an auth error the server answered with a status).
+ * Caught errors never reach the global handlers, so without this they never reach Sentry.
+ */
+export function reportCaught(error: unknown, where: string) {
+  const e = error as { __isAuthError?: boolean; status?: number } | null;
+  if (e?.__isAuthError && e.status && e.status < 500) return;
+  captureException(error, { where });
+}
