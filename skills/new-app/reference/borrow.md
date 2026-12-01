@@ -86,7 +86,7 @@ How to borrow:
 | naz `CLAUDE.md` *Docs that stay mergeable* | One sentence to a line in docs many PRs edit; table rows short | No |
 | naz `game/HANDOFF.md`, `.gitattributes` | A handoff file merged with `union`, read after a rebase to drop the stale line | No |
 | every app's `CLAUDE.md` *Tests* | Fewer full test runs: CI runs everything; a session runs the tests for what it changed | Yes |
-| every app's `CLAUDE.md` | `/grilling` and `/impeccable` only where they earn their cost | Part: the design steps |
+| every app's `CLAUDE.md` | `/grilling` and `/impeccable` only where they earn their cost | Yes |
 | etapa `CLAUDE.md` *Standards* | A fresh reviewer before anything is called done | Yes |
 | naz `CLAUDE.md` *Naz is web first* | Web first, verified in a browser at 393×852 and 412×915; every change reaches the iPhone and Android apps in the same PR, browser-only code guarded | Yes |
 | naz and etapa `CLAUDE.md` *Analytics* | Every feature ships with its PostHog events, never anything typed | Yes |

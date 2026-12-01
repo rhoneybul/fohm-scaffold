@@ -34,7 +34,17 @@ your app is and who it is for.
    before the owner sees a preview. Lists of references that nobody followed got one first
    build rejected; a heavier, soft-shadowed look of its own got another
    called "vibe coded" beside Naz and Etapa.
-4. **Review after every feature**: a code review (`/code-review`) and a
+4. **Grill a plan with a real design choice in it** (Robert, Nov 2026, as in
+   Naz, Etapa and Aluzam): a new feature or flow, a change to what's stored
+   or who may read it, or two reasonable ways to build it gets `/grilling`
+   (the claude.ai account skill `anthropic-skills:grilling`) before code. It
+   questions the plan in rounds, adopts each recommended answer without
+   waiting, and ends with a numbered **Decisions taken** list in the PR body,
+   so the owner can veto any decision by its number. A bug fix, a copy change
+   or a small tweak goes straight to code, and its PR lists any choice it did
+   make under the same heading. A session that can't see the skill says so
+   in its PR and applies these rules by hand.
+5. **Review after every feature**: a code review (`/code-review`) and a
    design review of the screens, then act on them. The design review is
    `/impeccable` and `/charles-unslop` together (Robert, Nov 2026; vendored
    in `.claude/skills/charles-unslop/`), on every change that alters how a
@@ -60,7 +70,7 @@ your app is and who it is for.
    `palette`, and its verdict and numbers in the PR. A copy tweak or a
    one-property style fix skips these, and the PR says why in a line.
    `docs/DESIGN-SKILLS.md` says what each of the vendored design skills (`charles-*`) does and which one a change uses: unslop and colour analysis as above, UX and animation for motion, polish as the last pass, store screenshots for the store set, unreasonable craft and print only where the rules or the owner ask.
-5. **Hand over well** (`docs/HANDOVER.md`): the owner builds on it with
+6. **Hand over well** (`docs/HANDOVER.md`): the owner builds on it with
    Claude Code; respect its "ask before changing" list.
 
 ## The owner sees everything members do
