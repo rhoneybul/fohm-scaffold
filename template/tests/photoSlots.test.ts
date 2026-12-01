@@ -46,3 +46,12 @@ test('rows and cards have their photo slots: Row’s thumb, PhotoCard and PhotoH
   assert.match(board, /export function PhotoCard\(\{[^}]*credit/);
   assert.match(board, /export function PhotoHero\(\{[^}]*credit/);
 });
+
+test('A photo’s fades are one smooth gradient in the apps too, never stacked bands (each band’s edge shows as a line across the photo)', () => {
+  const board = src('components/board.tsx');
+  const fades = board.slice(board.indexOf('function Fade('), board.indexOf('\n}\n', board.indexOf('export function TopShade')));
+  assert.match(board, /function Fade\([\s\S]*<LinearGradient[\s\S]*<Stop /, 'the apps draw an SVG linear gradient');
+  assert.match(board, /export function Sink[\s\S]*?return <Fade /, 'Sink draws through Fade');
+  assert.match(board, /export function TopShade[\s\S]*?return <Fade /, 'TopShade draws through Fade');
+  assert.doesNotMatch(fades, /Array\.from\(\{ length: bands|backgroundColor: `rgba/, 'no stacked bands of solid colour');
+});
