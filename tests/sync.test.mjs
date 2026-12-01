@@ -39,6 +39,13 @@ test('an app takes only the shared keys it lists, or none, so a live service\'s 
   assert.deepEqual(none.server, { X: 'x' });
 });
 
+test('a Railway target with names gets only those, so a second service of an app never takes keys it has no use for', () => {
+  const apps = { LIVE__SYNC: JSON.stringify({ railway: [{ project: 'p', environment: 'e', service: 'api' }, { project: 'p', environment: 'e', service: 'mcp', names: ['POSTHOG_API_KEY'] }], shared: [] }), LIVE__PARTNER_KEY: 'pk', LIVE__POSTHOG_API_KEY: 'phc_live' };
+  const [api, mcp] = plan({ shared: SHARED, apps })[0].railway;
+  assert.deepEqual(api.values, { PARTNER_KEY: 'pk', POSTHOG_API_KEY: 'phc_live' });
+  assert.deepEqual(mcp.values, { POSTHOG_API_KEY: 'phc_live' });
+});
+
 test('a build (Expo) gets only its EXPO_PUBLIC_ keys and the names listed; GitHub only the names listed', () => {
   const trail = plan({ shared: SHARED, apps: APPS, only: ['trail'] })[0];
   assert.deepEqual(trail.expo, { app: '@acme/trail', values: { EXPO_PUBLIC_MAP_TOKEN: 'pk.trail', SENTRY_AUTH_TOKEN: 'sntrys_trail' } });
