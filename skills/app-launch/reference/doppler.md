@@ -58,7 +58,7 @@ For each new app:
 ### An app whose API runs on Railway
 
 - The sync upserts only the keys that changed onto the service (`variableCollectionUpsert`, `replace: false`), leaving every other variable alone, and deploys only with `--redeploy`.
-- The `railway` target is `project`, `environment` and `service` ids.
+- The `railway` target is `project`, `environment` and `service` ids, and optionally `names`: a second service of the app (an MCP server beside its API) lists the keys it needs and gets only those, never the app's other keys.
 - A Railway account token (railway.com → Account Settings → Tokens, for the workspace the app is in; not a project token, which answers "Not Authorized") lets the sync read and write a service's variables. Without one that reaches the service, keep Doppler's own Railway sync for it (Naz's API, Nov 2026): one built-in sync is well within the free plan.
 
 ## How to check it
