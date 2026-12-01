@@ -12,6 +12,7 @@ import { router } from 'expo-router';
 import React from 'react';
 import { Linking, Platform, Pressable, ScrollView, Text, View, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 
 import { Button, Chip, Photo, Row, Rows, type IconName } from '@/components/ui';
 import { creditLine, type CreditedPhoto } from '@/lib/photos';
@@ -62,34 +63,57 @@ export function Segmented<T extends string>({ label, value, options, onChange }:
   );
 }
 
+/** One stop of a fade: where, top to bottom (0 to 1), and how solid the colour is there. */
+type FadeStop = { at: number; opacity: number };
+
 /**
- * The fade a photo sinks into its card or the canvas through (Naz's): clear
- * from `from` down, then the colour, solid at the foot. A gradient on the
- * web, stacked bands in the apps. Never a dark scrim under white type.
+ * A smooth vertical fade, as CSS on the web and an SVG gradient in the apps.
+ * Never stacked solid bands: each band's edge shows as a line across the photo.
  */
-export function Sink({ to = C.surface, from = 0.45 }: { to?: string; from?: number }) {
-  if (Platform.OS === 'web')
-    return <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, bottom: 0, top: 0, backgroundImage: `linear-gradient(180deg, ${alpha(to, 0)} ${Math.round(from * 100)}%, ${alpha(to, 0.55)} ${Math.round((from + (1 - from) * 0.45) * 100)}%, ${alpha(to, 0.94)} 88%, ${to} 100%)` } as ViewStyle} />;
-  const bands = 12;
+function Fade({ color, stops, style }: { color: string; stops: FadeStop[]; style: ViewStyle }) {
+  const id = `fade${React.useId().replace(/[^a-zA-Z0-9]/g, '')}`;
+  if (Platform.OS === 'web') {
+    const css = stops.map((s) => `${alpha(color, s.opacity)} ${Math.round(s.at * 100)}%`).join(', ');
+    return <View pointerEvents="none" style={[{ position: 'absolute', left: 0, right: 0 }, style, { backgroundImage: `linear-gradient(180deg, ${css})` } as ViewStyle]} />;
+  }
   return (
-    <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, bottom: 0, top: `${from * 100}%` }}>
-      {Array.from({ length: bands }, (_, i) => (
-        <View key={i} style={{ flex: 1, backgroundColor: alpha(to, Math.min(1, ((i + 1) / bands) ** 0.8)) }} />
-      ))}
+    <View pointerEvents="none" style={[{ position: 'absolute', left: 0, right: 0 }, style]}>
+      <Svg width="100%" height="100%" preserveAspectRatio="none">
+        <Defs>
+          <LinearGradient id={id} x1="0" y1="0" x2="0" y2="1">
+            {stops.map((s) => (
+              <Stop key={s.at} offset={s.at} stopColor={color} stopOpacity={s.opacity} />
+            ))}
+          </LinearGradient>
+        </Defs>
+        <Rect x="0" y="0" width="100%" height="100%" fill={`url(#${id})`} />
+      </Svg>
     </View>
   );
 }
 
+/** The fade's stops: clear down to `from`, past half by the middle of the rest, solid at the foot. */
+export function sinkStops(from: number): FadeStop[] {
+  return [
+    { at: from, opacity: 0 },
+    { at: from + (1 - from) * 0.45, opacity: 0.55 },
+    { at: 0.88, opacity: 0.94 },
+    { at: 1, opacity: 1 },
+  ];
+}
+
+/**
+ * The fade a photo sinks into its card or the canvas through (Naz's): clear
+ * from `from` down, then the colour, solid at the foot. Never a dark scrim
+ * under white type.
+ */
+export function Sink({ to = C.surface, from = 0.45 }: { to?: string; from?: number }) {
+  return <Fade color={to} stops={sinkStops(from)} style={{ top: 0, bottom: 0 }} />;
+}
+
 /** A light shade at a photo's top, so white buttons and the phone's clock stay clear over a bright photo. */
 export function TopShade() {
-  if (Platform.OS === 'web') return <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, top: 0, height: '30%', backgroundImage: 'linear-gradient(180deg, rgba(17,17,19,0.35), rgba(17,17,19,0))' } as ViewStyle} />;
-  return (
-    <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, top: 0, height: '24%' }}>
-      {[0.3, 0.2, 0.1, 0.04].map((a) => (
-        <View key={a} style={{ flex: 1, backgroundColor: `rgba(17,17,19,${a})` }} />
-      ))}
-    </View>
-  );
+  return <Fade color="#111113" stops={[{ at: 0, opacity: 0.35 }, { at: 1, opacity: 0 }]} style={{ top: 0, height: '30%' }} />;
 }
 
 /** A badge on a photo: the accent with a dot when it's live, else white. */
