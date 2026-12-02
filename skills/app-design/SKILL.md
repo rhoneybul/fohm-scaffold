@@ -5,7 +5,7 @@ description: Design an app made with fohm-scaffold in the house style shared wit
 
 # Design an app
 
-The house style is the app's `DESIGN.md`: the Naz and Etapa family, with Space Grotesk 600 and DM Sans (or the pairing the owner approved on the app builder's prototype, `--faces`: the faces are whatever `src/lib/fonts.ts` loads), grouped-row cards, the ink pill with an accent disc, neutral chips, the floating tab bar as the only shadow, and sentence case.
+The house style is the app's `DESIGN.md`: the Naz and Etapa family, with Space Grotesk 600 and DM Sans (always, whatever an app builder prototype was drawn in; another pairing only when the owner asks, with `--faces`), grouped-row cards, the ink pill with an accent disc, neutral chips, the floating tab bar as the only shadow, and sentence case.
 The owner's references from Mobbin are adopted **within** it, never instead of it.
 Strong consistency comes from building only with the kit: every screen is the same components on the same tokens.
 

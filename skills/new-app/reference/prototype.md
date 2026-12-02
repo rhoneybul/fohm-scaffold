@@ -16,7 +16,7 @@ Take the time it needs: tell the person it's under way in a line, then do the wo
 - The business's own site and channels, fetched: what it sells, its prices, its levels and programmes, its words, its photos.
 - The owner's references from Mobbin, the screens they were shown in discovery, and what they said they like about each: that, not the app's name, is what each screen takes.
 - The house style (the app-design skill's `reference/house-style.md`) and the template's `DESIGN.md` and `src/lib/theme.ts`: the faces, the tokens and the kit's components, so the build can match the prototype screen for screen.
-- From the app builder, the look the owner approved (the brief's *The look I approved*): its faces, its logo, its colours and corners. The canvas is drawn in those faces, loaded from Google Fonts, and `new` gets them as `--faces` (the brief carries it), so the app ships the type the owner saw; never the house pairing in their place, and never a face the app won't load.
+- From the app builder, the look the owner approved (the brief's *The look I approved*): its logo, its colours and corners. The faces are always the house pairing, Space Grotesk and DM Sans, as Naz and Etapa, whatever the builder's prototype was drawn in (Robert, Dec 2026): the canvas is drawn in them, and `new --from` never takes the brief's faces.
 - What Naz and Etapa already have for any screen here ([borrow.md](borrow.md)), and the earlier prototypes in the account (the artifact tools' `list_artifacts` with type `Design`): the finish expected.
 - Open-licence photos for every slot, each with its credit (the app-design skill's `reference/photos.md`).
 
