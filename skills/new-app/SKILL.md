@@ -26,7 +26,7 @@ What the earlier apps taught: [reference/lessons.md](reference/lessons.md).
 
 A conversation, not a form: one or two questions a turn, each the most important thing their answers so far leave open, until the brief holds everything the prototype, `new` and the launch need. [reference/discovery.md](reference/discovery.md).
 
-**From the app builder?** The usual way in: a prompt with a submission's brief link, carrying the owner's answers, the prototype they tapped through and the command that creates the app. Take the answers as said, ask only its *Still to ask me* rows, start the Claude Design prototype from theirs, screen for screen, with every one of the owner's notes on it made (*My notes on the prototype*), and run its `new --from` yourself once it's approved (discovery.md, *Starting from the app builder*).
+**From the app builder?** The usual way in: a prompt with a submission's brief link, carrying the owner's answers, the market research, the prototype they tapped through and the command that creates the app. Take the answers as said, ask only its *Still to ask me* rows (in one message, carrying on meanwhile), settle its *Decide and show me* rows yourself, start the Claude Design prototype from theirs, screen for screen, with every one of the owner's notes on it made (*My notes on the prototype*), and run its `new --from` yourself once it's approved; a brief marked *Approved* is that approval already given (discovery.md, *Starting from the app builder*).
 The prototype and those notes are the most important thing the builder hands over: nothing in them is dropped.
 
 - **Know the subject**: once the idea says what it's about, research it as an expert coach knows it (its sessions and exercises, grades, milestones, tests, injuries and the devices people log with) and offer those back as picks, never general ones (discovery.md, *Know the subject*).
@@ -62,6 +62,7 @@ A fresh review, then the owner gets the link that plays it, with the decisions t
 Revise the same canvas until they say build it. [reference/prototype.md](reference/prototype.md).
 
 **Nothing is created until the owner approves the prototype**, and from the app builder, the owner isn't asked to approve it while one of their notes on its prototype is still open.
+A brief marked *Approved* carries that yes (the owner approved the builder's prototype with their notes): make the notes, send the link, and go on to create it without asking again.
 An app already made by hand without one gets one now, before any design or feature work.
 
 ## 4. Create it

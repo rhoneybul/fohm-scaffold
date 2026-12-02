@@ -209,3 +209,42 @@ test('a look with no mark picked leaves the template’s mark, for the logo roun
   assert.equal(b.look.mark, '');
   assert.equal(b.input.faces, undefined, 'an unknown pairing in the look sets nothing');
 });
+
+const MARKET = {
+  summary: 'Route apps log paddles; few plan a trip with tide.',
+  rivals: [
+    { name: 'Paddle Logger', url: 'https://paddlelogger.com', what: 'Logs paddles | and speed', price: 'Free', overlap: 'some', edge: 'Plans ahead' },
+    { name: '<b>No link</b>', url: 'javascript:alert(1)', what: 'Something', price: '', overlap: 'close', edge: '' },
+    { name: 'Nothing said', what: '' },
+  ],
+  gaps: ['Tide along the route', 7],
+  position: 'Plan the trip, not just log it',
+  sources: [{ title: 'Paddle Logger', url: 'https://paddlelogger.com' }, { title: 'Bad', url: 'ftp://x' }],
+  at: '2026-12-01T10:00:00Z',
+};
+
+test('the builder’s market research is kept, clean, and starts docs/RESEARCH.md’s landscape', () => {
+  const b = parseBrief({ ...WITH_PROTOTYPE, market: MARKET });
+  assert.equal(b.market.rivals.length, 2, 'a rival with nothing said is dropped');
+  assert.equal(b.market.rivals[1].name, 'No link', 'tags are stripped');
+  assert.equal(b.market.rivals[1].url, '', 'only web links are kept');
+  assert.deepEqual(b.market.gaps, ['Tide along the route']);
+  assert.equal(b.market.sources.length, 1);
+  assert.equal(parseBrief(BRIEF).market, null, 'a brief from before the research still reads');
+
+  const dir = path.join(tmp(), 'paddle');
+  execFileSync('node', [CLI, 'new', dir, '--from', writeBrief({ ...WITH_PROTOTYPE, market: MARKET }), '--no-git', '--no-install', '--json'], { encoding: 'utf8' });
+  const research = read(dir, 'docs/RESEARCH.md');
+  assert.match(research, /## Competitive landscape\n\nFrom the app builder's research \(2026-12-01\)/);
+  assert.match(research, /\| \[Paddle Logger\]\(https:\/\/paddlelogger\.com\) \| some \| Logs paddles \/ and speed \| Free \| Plans ahead \|/);
+  assert.match(research, /- \[Paddle Logger\]\(https:\/\/paddlelogger\.com\)/);
+});
+
+test('a brief the owner approved says so, and the build doesn’t wait for another yes', () => {
+  assert.equal(parseBrief({ ...WITH_PROTOTYPE, approved: 'not a date' }).approved, '');
+  const dir = path.join(tmp(), 'yes');
+  execFileSync('node', [CLI, 'new', dir, '--from', writeBrief({ ...WITH_PROTOTYPE, approved: '2026-12-02T12:00:00Z' }), '--no-git', '--no-install', '--json'], { encoding: 'utf8' });
+  const md = read(dir, 'docs/PROTOTYPE.md');
+  assert.match(md, /The owner approved this prototype, with these notes, on 2026-12-02/);
+  assert.doesNotMatch(md, /isn't asked to approve the prototype while a box is open/);
+});
