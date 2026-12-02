@@ -62,6 +62,11 @@ export async function api(url, { token, method = 'GET', body, headers = {} } = {
 const safeJson = (text) => { try { return JSON.parse(text); } catch { return text; } };
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
+/** The host of an https address, unless it's a vercel.app one (those come with the project). */
+export const customDomain = (url) => {
+  try { const host = new URL(url).hostname; return host.endsWith('.vercel.app') ? undefined : host; } catch { return undefined; }
+};
+
 /** What the app is, from app.json. */
 export function appFrom(appDir) {
   const { expo } = JSON.parse(readFileSync(path.join(appDir, 'app.json'), 'utf8'));
@@ -75,6 +80,8 @@ export function appFrom(appDir) {
     appleSignIn: Boolean(expo.ios?.usesAppleSignIn),
     projectId: expo.extra?.eas?.projectId,
     google: googleClientsFrom(appDir),
+    /** The app's own address (app.json's apiUrl), unless it's Vercel's own: Set up app puts it on the project. */
+    domain: customDomain(expo.extra?.apiUrl),
   };
 }
 
@@ -192,10 +199,17 @@ export async function vercelProject({ token, team, name, repo, rootDirectory }) 
  * the team as well; `redeploy`: a new Doppler sync wrote variables, so
  * production is redeployed even when nothing here changed.
  */
-export async function vercel({ token, team, name, repo, rootDirectory, set = {}, shared = [], fromDoppler = [], redeploy = false }) {
+export async function vercel({ token, team, name, repo, rootDirectory, domain, set = {}, shared = [], fromDoppler = [], redeploy = false }) {
   const q = team ? `teamId=${team}` : '';
   const project = await vercelProject({ token, team, name, repo, rootDirectory });
   let changed = redeploy;
+
+  // The app's address (<slug>.fohm.io by default): on the project, so the wildcard CNAME on *.fohm.io reaches it.
+  if (domain) {
+    const added = await api(`${VC}/v10/projects/${project.id}/domains${q ? `?${q}` : ''}`, { token, method: 'POST', body: { name: domain } })
+      .then(() => true, (e) => { if (/→ 409 /.test(e.message)) return false; throw e; });
+    log(`  domain ${domain}: ${added ? 'added' : 'already on the project'}`);
+  }
 
   const own = Object.entries(set).filter(([, v]) => v && v.value);
   if (own.length) {
@@ -745,7 +759,7 @@ export async function main() {
   }));
 
   await run('vercel', env.VERCEL_TOKEN, () => vercel({
-    token: env.VERCEL_TOKEN, team: env.VERCEL_TEAM, name: vercelName, repo, rootDirectory,
+    token: env.VERCEL_TOKEN, team: env.VERCEL_TEAM, name: vercelName, repo, rootDirectory, domain: app.domain,
     set: {
       SUPABASE_DB_URL: { value: sb?.dbUrl, sensitive: true },
       SUPABASE_PUBLISHABLE_KEY: { value: sb?.publishable && !vercelHas.includes('SUPABASE_PUBLISHABLE_KEY') ? sb.publishable : undefined },
