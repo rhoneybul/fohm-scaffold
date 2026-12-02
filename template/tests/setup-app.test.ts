@@ -306,3 +306,10 @@ test('a step that fails for the wrong kind of token says which token it needs', 
   assert.match(setup.hintFor('doppler', 'GET https://api.doppler.com/v3/me → 401 {}'), /dp\.pt\./);
   assert.equal(setup.hintFor('supabase', 'GET … → 500 {}'), '', 'no guess at anything else');
 });
+
+test('the app\'s own address goes on the Vercel project; a vercel.app one does not', () => {
+  assert.equal(setupScript.customDomain('https://solvaa.fohm.io'), 'solvaa.fohm.io');
+  assert.equal(setupScript.customDomain('https://tidepool.app/'), 'tidepool.app');
+  assert.equal(setupScript.customDomain('https://tide-pool.vercel.app'), undefined);
+  assert.equal(setupScript.customDomain(undefined), undefined);
+});

@@ -23,6 +23,10 @@ test('options: only the name is required, the rest follow from it', () => {
   assert.equal(options.supportEmail, 'hello@tidepool.app');
   assert.equal(options.ownerWord, 'coach', 'a coaching app calls its owner the coach');
   assert.equal(resolveOptions({ name: 'X', kind: 'app' }).options.ownerWord, 'owner');
+  const bare = resolveOptions({ name: 'Tide Pool' }).options;
+  assert.equal(bare.domain, 'tide-pool.fohm.io', 'no domain of its own: it lives at <slug>.fohm.io');
+  assert.equal(bare.bundleId, 'com.example.tidepool', 'the default domain never becomes the app id');
+  assert.equal(bare.supportEmail, 'support@example.com', 'nor the support inbox');
 });
 
 test('options: bad answers come back as errors, all at once', () => {
