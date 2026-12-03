@@ -17,6 +17,8 @@ export interface MapData {
   points: LngLat[];
   track: LngLat[];
   dashed: [LngLat, LngLat][];
+  /** On an editable map, whether a tap adds a point and a point drags; off, the map only pans and zooms. Missing means on. */
+  drawing?: boolean;
 }
 
 /** What the map tells the screen. */
@@ -87,6 +89,8 @@ export function routeMapHtml(p: MapPage): string {
   } catch (e) { post({ type: 'failed' }); return; }
   map.touchZoomRotate.disableRotation();
   var loaded = false, pending = null, framed = false, markers = [], dragging = false, deferred = null;
+  // Drawing: a tap adds a point and a point drags. Stopped, the map only pans and zooms, so looking around adds nothing.
+  var drawing = editable;
   map.on('error', function (e) {
     // A token Mapbox refuses (wrong, or not allowed from this address) fails the style; tiles that miss later don't.
     if (!loaded) post({ type: 'failed' });
@@ -103,9 +107,9 @@ export function routeMapHtml(p: MapPage): string {
   }
   function marker(p, i, n) {
     var el = document.createElement('div');
-    el.className = 'pt ' + (i === 0 ? 'start' : i === n - 1 ? 'end' : 'mid') + (editable ? ' edit' : '');
-    var m = new mapboxgl.Marker({ element: el, anchor: 'center', draggable: editable }).setLngLat(p);
-    if (editable) {
+    el.className = 'pt ' + (i === 0 ? 'start' : i === n - 1 ? 'end' : 'mid') + (drawing ? ' edit' : '');
+    var m = new mapboxgl.Marker({ element: el, anchor: 'center', draggable: drawing }).setLngLat(p);
+    if (drawing) {
       m.on('dragstart', function () { dragging = true; });
       m.on('dragend', function () {
         dragging = false;
@@ -119,6 +123,12 @@ export function routeMapHtml(p: MapPage): string {
   }
   function render(data) {
     layers();
+    var nowDrawing = editable && data.drawing !== false;
+    if (nowDrawing !== drawing) {
+      drawing = nowDrawing;
+      // A double tap zooms only while a tap adds nothing.
+      if (drawing) map.doubleClickZoom.disable(); else map.doubleClickZoom.enable();
+    }
     // The whole line, and over each leg no road was found for, white dashes: straight, never guessed (Etapa's).
     var track = data.track || [];
     map.getSource('route').setData(line(track));
@@ -138,7 +148,7 @@ export function routeMapHtml(p: MapPage): string {
   }
   map.on('load', function () {
     loaded = true;
-    if (editable) map.on('click', function (e) { post({ type: 'add', lng: e.lngLat.lng, lat: e.lngLat.lat }); });
+    if (editable) map.on('click', function (e) { if (drawing) post({ type: 'add', lng: e.lngLat.lng, lat: e.lngLat.lat }); });
     if (pending) { render(pending); pending = null; }
     post({ type: 'ready' });
   });

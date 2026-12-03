@@ -41,6 +41,14 @@ test('a map to look at adds no points; one to edit adds by a tap, moves by a dra
   assert.match(page(), /doubleClickZoom: !editable/);
 });
 
+test('stopped drawing, a tap adds nothing and points don’t drag, so the map can be looked around', () => {
+  const html = page();
+  assert.match(html, /var nowDrawing = editable && data\.drawing !== false/);
+  assert.match(html, /if \(drawing\) post\(\{ type: 'add'/);
+  assert.match(html, /draggable: drawing/);
+  assert.match(html, /map\.doubleClickZoom\.enable\(\)/);
+});
+
 test('nothing in the data can close the script early', () => {
   const s = scriptJson({ name: '</script><script>alert(1)</script>' });
   assert.ok(!s.includes('</script>'));

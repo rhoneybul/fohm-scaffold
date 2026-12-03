@@ -28,7 +28,8 @@ const backToRoutes = () => (router.canGoBack() ? router.back() : router.replace(
 
 /**
  * Plan a route (docs/ROUTES.md), Etapa's route builder in the house style:
- * tap the map to add a point, drag one to move it, Undo, how it's travelled
+ * tap the map to add a point, drag one to move it, Undo, Stop drawing to look
+ * around the map without adding points (and Draw to carry on), how it's travelled
  * (on foot, by bike, by car), and the distance. Each leg is snapped to the
  * roads and paths by the server (api/route.ts) as it's added or moved; a leg
  * with no road stays straight and dashed, never guessed. Then a name and
@@ -67,6 +68,8 @@ function Builder({ token, existing, from }: { token: string; existing?: Route; f
   const [snaps, setSnaps] = useState<Record<string, Snap>>({});
   const asking = useRef(new Set<string>());
   const [step, setStep] = useState<'draw' | 'name'>('draw');
+  // Whether a tap adds a point: on for a new route, off for a saved one until Draw, so looking around the map adds nothing.
+  const [drawing, setDrawing] = useState(!existing);
   const [name, setName] = useState(existing?.name ?? '');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -96,7 +99,7 @@ function Builder({ token, existing, from }: { token: string; existing?: Route; f
   const legs = pairs.map(([a, b]): Snap => snaps[legKey(a, b, profile)] ?? { track: [a, b], leg: { snapped: false } });
   const route = assemble(legs.map((l) => l.track), legs.map((l) => l.leg));
   const routeKey = JSON.stringify([points, route.track, route.legs]);
-  const data = useMemo(() => ({ points, track: points.length >= 2 ? route.track : [], dashed: dashedLegs(points, route.legs) }), [routeKey]);
+  const data = useMemo(() => ({ points, track: points.length >= 2 ? route.track : [], dashed: dashedLegs(points, route.legs), drawing }), [routeKey, drawing]);
   const straight = waiting ? [] : route.legs.flatMap((l, i) => (l.snapped ? [] : [i]));
 
   const change = (next: LngLat[]) => {
@@ -104,7 +107,13 @@ function Builder({ token, existing, from }: { token: string; existing?: Route; f
     setPoints(next);
     setError(null);
   };
+  const toggleDrawing = () => {
+    setDrawing(!drawing);
+    setError(null);
+    track('route_drawing_toggled', { on: !drawing, points: points.length });
+  };
   const add = (p: LngLat) => {
+    if (!drawing) return;
     if (points.length >= MAX_POINTS) return setError(`A route takes up to ${MAX_POINTS} points. Drag one to change the way it goes.`);
     change([...points, p]);
     track('route_point_added', { points: points.length + 1 });
@@ -161,13 +170,14 @@ function Builder({ token, existing, from }: { token: string; existing?: Route; f
         <Display style={{ flex: 1 }}>{existing ? 'Change route' : 'Plan a route'}</Display>
       </View>
       <Chips label="How you’ll go" hideLabel layout="even" value={profile} options={PROFILES.map((id) => ({ id, label: PROFILE_LABELS[id] }))} onChange={setProfile} />
-      <RouteMap token={token} data={data} editable onAdd={add} onMove={move} centre={points[0]} label="Map: tap to add a point, drag a point to move it" style={{ flex: 1, minHeight: 240 }} />
+      <RouteMap token={token} data={data} editable onAdd={add} onMove={move} centre={points[0]} label={drawing ? 'Map: tap to add a point, drag a point to move it' : 'Map: move and zoom it; Draw to add points'} style={{ flex: 1, minHeight: 240 }} />
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: S.md, minHeight: 44 }}>
         <View style={{ flex: 1, gap: 2 }}>
-          <Strong>{points.length >= 2 ? distanceLabel(route.distanceM) : points.length === 1 ? 'Now tap where it goes next' : 'Tap the map where it starts'}</Strong>
-          <Small lines={2}>{waiting ? 'Finding the roads and paths…' : straight.length ? (route.legs.some((l) => l.reason === 'no_road') ? 'Dashed: no road or path found, so it stays straight.' : 'Dashed: the roads couldn’t be looked up just now, so it stays straight.') : points.length >= 2 ? `${points.length} points. Drag one to move it.` : 'Then each point after it.'}</Small>
+          <Strong>{!drawing ? (points.length >= 2 ? distanceLabel(route.distanceM) : 'Not drawing') : points.length >= 2 ? distanceLabel(route.distanceM) : points.length === 1 ? 'Now tap where it goes next' : 'Tap the map where it starts'}</Strong>
+          <Small lines={2}>{!drawing ? 'Move the map freely: taps add nothing. Draw to add points.' : waiting ? 'Finding the roads and paths…' : straight.length ? (route.legs.some((l) => l.reason === 'no_road') ? 'Dashed: no road or path found, so it stays straight.' : 'Dashed: the roads couldn’t be looked up just now, so it stays straight.') : points.length >= 2 ? `${points.length} points. Drag one to move it.` : 'Then each point after it.'}</Small>
         </View>
-        {history.length ? <TextLink label="Undo" icon="rotate-ccw" tone="muted" onPress={undo} /> : null}
+        {history.length && drawing ? <TextLink label="Undo" icon="rotate-ccw" tone="muted" onPress={undo} /> : null}
+        <TextLink label={drawing ? 'Stop drawing' : 'Draw'} icon={drawing ? 'check' : 'edit-2'} onPress={toggleDrawing} />
       </View>
       <ErrorText text={error} />
       <View style={{ paddingBottom: Math.max(insets.bottom, S.lg) }}>
